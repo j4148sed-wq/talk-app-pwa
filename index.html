@@ -1,0 +1,2321 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>トークアプリ</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#06c755">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="トーク">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.104.1"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<style>
+/* VOICE: 親しみやすく、実際に配信されているメッセンジャーアプリそのもの
+   IDEA: 机に2台のスマホを並べ、アカウントを切り替えながら会話する
+   PICTURE: 2台のスマホ画面がページの主役（動くアプリそのもの）
+   COLOUR and TYPE: トーク背景はくすんだ青、自分の吹き出しは若草色、相手は白／灰色。M PLUS Rounded 1c
+   LAYOUT: 小さな見出し、その下に2台並び。760px未満は切替タブで1台ずつ */
+:root{color-scheme:light dark;--bg:light-dark(#e9edf1,#101418);--ink:light-dark(#17202a,#e8edf2);--sub:light-dark(#5b6673,#9aa6b2);
+--talk:light-dark(#8aa7cf,#1e2a38);--mine:#8fdc6a;--theirs:light-dark(#ffffff,#d9dde2);--bezel:light-dark(#1b2026,#000);
+--screen:light-dark(#ffffff,#171c22);--soft:light-dark(#f2f4f6,#232a32);--line:light-dark(#e3e7eb,#2a323b);--accent:#06c755;--warn:light-dark(#fff4cc,#3a3320);--red:#e5484d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",system-ui,sans-serif;overflow-x:clip}
+header.top{max-width:1000px;margin:0 auto;padding:28px 16px 8px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;justify-content:space-between}
+h1{font-size:32px;line-height:1.05;margin:0;text-wrap:balance}
+.note{font-size:13px;color:var(--sub);margin:4px 0 0;max-width:66ch}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
+.reset{border:1px solid var(--line);background:var(--screen);color:var(--ink);border-radius:999px;padding:8px 16px;min-height:44px;font-size:14px}
+.tabs{display:none;max-width:1000px;margin:8px auto 0;padding:0 16px;gap:8px}
+.tabs button{flex:1;min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--screen);color:var(--ink);font-size:15px}
+.tabs button[aria-selected=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.phones{max-width:1000px;margin:0 auto;padding:16px 16px 40px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;justify-items:center}
+.phone{width:100%;max-width:390px;height:min(800px,calc(100vh - 150px));min-height:620px;background:var(--bezel);border-radius:44px;padding:10px 12px 12px;box-shadow:0 24px 50px -20px rgba(0,0,0,.45)}
+.who{display:flex;justify-content:center;align-items:center;gap:8px;font-size:12px;color:#aeb8c2;height:36px}
+.who select{font:inherit;font-size:14px;background:#2a3138;color:#fff;border:1px solid #3a434d;border-radius:8px;padding:2px 8px;min-height:30px}
+.screen{position:relative;height:calc(100% - 40px);border-radius:34px;overflow:hidden;background:var(--screen);display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:6px;padding:14px 6px 10px 10px;background:var(--screen);border-bottom:1px solid var(--line);min-height:62px}
+.bar h2{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
+.bar small{display:block;font-size:12px;color:var(--sub);font-weight:400;overflow:hidden;text-overflow:ellipsis}
+.ic{border:0;background:none;color:var(--ink);width:40px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none;padding:0}
+.ic svg{width:22px;height:22px}
+.back{font-size:28px;line-height:1;width:32px}
+.view{flex:1;display:flex;flex-direction:column;min-height:0}
+.view[hidden]{display:none}
+.rows{flex:1;overflow-y:auto}
+.av{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;background-size:cover;background-position:center;border:0;padding:0}
+.av svg{width:55%;height:55%}
+button.av{cursor:pointer}
+.av.sm{width:34px;height:34px;font-size:13px}
+.row{display:flex;gap:12px;align-items:center;width:100%;padding:10px 14px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;min-height:70px}
+.row .t{flex:1}.row b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row b small{font-size:12px;font-weight:400;color:var(--sub);margin-left:4px}
+.row .pv{display:block;font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .r{text-align:right;font-size:12px;color:var(--sub);white-space:nowrap}
+.badge{display:inline-block;margin-top:4px;background:var(--accent);color:#fff;border-radius:999px;min-width:22px;padding:0 7px;font-size:12px;line-height:22px;text-align:center}
+.pins{background:var(--screen);border-bottom:1px solid var(--line);max-height:132px;overflow-y:auto}
+.pins:empty{display:none}
+.pin{display:flex;align-items:center;gap:4px;padding:0 4px 0 12px;border-bottom:1px solid var(--line)}
+.pin:last-child{border-bottom:0}
+.pin>button:first-child{flex:1;display:flex;gap:8px;align-items:center;border:0;background:none;color:var(--ink);text-align:left;min-height:44px;padding:4px 0}
+.pin svg{flex:none;width:16px;height:16px;color:var(--red)}
+.pin b{font-size:13px;white-space:nowrap}.pin .t span{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pin .t{display:flex;flex-direction:column;min-width:0}
+.x{border:0;background:none;color:var(--sub);width:40px;height:40px;border-radius:50%;font-size:18px;flex:none}
+.log{flex:1;overflow-y:auto;background:var(--talk);padding:8px 10px 12px}
+.date{text-align:center;margin:14px 0 8px}
+.pill{display:inline-block;font-size:12px;padding:3px 12px;border-radius:999px;background:rgba(0,0,0,.22);color:#fff;max-width:90%}
+.pill.sys{background:rgba(255,255,255,.35);color:light-dark(#1d2b3b,#e8edf2)}
+button.pill{border:0;font-family:inherit}
+.m{display:flex;align-items:flex-end;gap:6px;margin:6px 0}
+.m.mine{flex-direction:row-reverse}
+.m .av{width:34px;height:34px;font-size:13px;align-self:flex-start}
+.col{display:flex;flex-direction:column;max-width:72%}
+.m.mine .col{align-items:flex-end}
+.name{font-size:12px;color:light-dark(#20324a,#c9d3dd);margin:0 0 2px 4px}
+.row,.bub,button.pill{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.bub{border:0;text-align:left;font:inherit;font-size:15px;line-height:1.45;color:#111;padding:8px 12px;border-radius:18px;background:var(--theirs);white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;transition:box-shadow .3s}
+.m.mine .bub{background:var(--mine)}
+.m.theirs .bub{border-top-left-radius:4px}.m.mine .bub{border-top-right-radius:4px}
+.bub.pend{opacity:.6;outline:2px dashed rgba(0,0,0,.35);outline-offset:-2px}
+.bub.flash{box-shadow:0 0 0 4px #ffd54a}
+.quote{display:block;border:0;border-left:3px solid rgba(0,0,0,.3);background:rgba(255,255,255,.55);color:#22313f;text-align:left;font-size:12px;line-height:1.35;padding:4px 10px;border-radius:10px;margin-bottom:3px;max-width:100%;min-height:36px}
+.quote b{display:block;font-size:11px;color:#2a4a6b}
+.quote span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.subs{display:flex;flex-wrap:wrap;gap:4px 8px;margin:3px 4px 0;align-items:center}
+.m.mine .subs{justify-content:flex-end}
+.edited{border:0;background:none;padding:0;font-size:11px;color:light-dark(#1f3550,#c9d3dd);text-decoration:underline dotted;min-height:24px}
+.tag{font-size:11px;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.75);color:#2a5d1e;white-space:nowrap}
+.undo{border:0;border-radius:999px;background:#fff;color:#c0392b;font-size:12px;font-weight:700;padding:0 12px;min-height:30px}
+.meta{font-size:11px;line-height:1.3;color:light-dark(#22364f,#b9c4cf);white-space:nowrap;padding-bottom:2px;text-align:right}
+.m.theirs .meta{text-align:left}
+.ghost{text-align:center;margin:8px 0}
+.typing{background:var(--talk);padding:0 12px}
+.typing:not(:empty){padding:4px 12px 8px}
+.dots{display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle}
+.dots i{width:5px;height:5px;border-radius:50%;background:currentColor;animation:b 1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,60%,100%{opacity:.25}30%{opacity:1}}
+.strip{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 12px;font-size:13px;background:var(--warn);color:var(--ink);border-top:1px solid var(--line)}
+.strip:empty,.strip[hidden]{display:none}
+.strip .act{border:0;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;font-weight:700;padding:0 14px;min-height:36px;white-space:nowrap}
+.strip .plain{border:0;background:none;color:var(--sub);min-height:36px;font-size:13px;white-space:nowrap}
+.strip .rq{flex:1;overflow:hidden}.strip .rq b{display:block;font-size:12px;color:var(--sub);font-weight:500}.strip .rq span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.readbar{background:light-dark(#e8f6ec,#1d3326)}
+.lock{background:var(--soft);color:var(--sub);justify-content:center;gap:8px;padding:14px 16px 20px;text-align:center}
+.lock svg{width:16px;height:16px;flex:none}
+form.comp{display:flex;gap:6px;padding:10px 10px 16px;background:var(--screen);border-top:1px solid var(--line);align-items:center}
+form.comp[hidden]{display:none}
+form.comp input{flex:1;font:inherit;font-size:16px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:0 14px;min-height:44px}
+form.comp .send{border:0;background:var(--accent);color:#fff;border-radius:999px;padding:0 14px;min-height:44px;font-weight:700;white-space:nowrap}
+form.comp .send:disabled{opacity:.4;cursor:default}
+.nr{flex:none;border:1px solid var(--line);background:none;color:var(--sub);border-radius:999px;font-size:11px;line-height:1.15;padding:0 8px;min-height:44px;width:52px}
+.nr[aria-pressed=true]{background:#2a5d1e;border-color:#2a5d1e;color:#fff}
+.sheet{position:absolute;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;z-index:5}
+.sheet[hidden]{display:none}
+.card{width:100%;max-height:86%;overflow-y:auto;background:var(--screen);border-radius:20px 20px 0 0;padding:10px 14px 18px}
+.card h3{font-size:17px;margin:8px 4px 4px}
+.card p{margin:8px 4px;font-size:13px;color:var(--sub)}
+.mhead{display:flex;align-items:center;gap:4px}
+.mhead p{flex:1;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px}
+.tile{flex:0 0 calc((100% - 18px) / 4);min-height:64px;border:0;border-radius:14px;background:var(--soft);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;padding:6px 2px;line-height:1.2}
+.tile svg{width:22px;height:22px}
+.tile.danger{color:var(--red)}.tile:disabled{opacity:.38;cursor:default}
+.notes{font-size:12px!important;margin:8px 4px 0!important}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btnrow button{flex:1 1 120px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--ink);font-size:15px}
+.btnrow .primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.btnrow .danger{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.sel{display:block;width:100%;font:inherit;font-size:16px;line-height:1.5;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--soft);color:var(--ink);resize:none;-webkit-user-select:text;user-select:text}
+.hist{list-style:none;margin:0 0 4px;padding:0}
+.hist li{padding:10px 4px;border-top:1px solid var(--line)}
+.hist li small{display:block;font-size:12px;color:var(--sub)}
+.hist li div{font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.hist li.now div{font-weight:700}
+.sw{display:flex;align-items:center;gap:12px;padding:12px 4px;border-top:1px solid var(--line);cursor:pointer}
+.sw span{flex:1;font-size:15px}.sw small{display:block;font-size:12px;color:var(--sub)}
+.sw input,.chk input{width:22px;height:22px;accent-color:var(--accent);flex:none}
+.fld{display:block;margin:12px 4px;font-size:13px;color:var(--sub)}
+.fld input[type=password],.fld input[type=text]{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:0 12px;min-height:44px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:8px 4px}
+.seg label{flex:1 1 80px;position:relative}
+.seg input,.cl input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:block;text-align:center;padding:10px 4px;border-radius:10px;border:1px solid var(--line);font-size:14px;color:var(--ink);cursor:pointer}
+.seg input:checked+span{background:var(--accent);color:#fff;border-color:var(--accent)}
+.seg input:focus-visible+span,.cl input:focus-visible+span{outline:3px solid #3b82f6;outline-offset:2px}
+.chk{display:flex;align-items:center;gap:10px;padding:6px 0;color:var(--ink);font-size:15px;cursor:pointer;min-height:44px}
+.chk .n{flex:1}
+.colors{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.cl{position:relative;cursor:pointer}
+.cl span{display:block;width:36px;height:36px;border-radius:50%;border:3px solid var(--screen);box-shadow:0 0 0 2px transparent}
+.cl input:checked+span{box-shadow:0 0 0 2px var(--ink)}
+.imgrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.filebtn,.imgrow button{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--ink);font-size:14px;cursor:pointer}
+.filebtn input{position:absolute;width:1px;height:1px;opacity:0}
+.pbig{display:flex;flex-direction:column;align-items:center;gap:4px;margin:10px 0 4px;text-align:center}
+.pbig .av{width:88px;height:88px;font-size:34px}
+.pbig h3{margin:6px 0 0}.pbig p{margin:0}
+.mlist{list-style:none;margin:4px 0 0;padding:0}
+.mlist li{display:flex;align-items:center;gap:10px;padding:8px 4px;border-top:1px solid var(--line);font-size:15px}
+.mlist .av{width:36px;height:36px;font-size:14px}
+.mlist .n{flex:1}
+.b2{font-size:11px;padding:1px 8px;border-radius:999px;background:var(--soft);color:var(--sub);white-space:nowrap}
+.b2.on{background:#e3f6e9;color:#1d6b38}
+.mlist label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub);cursor:pointer;min-height:40px}
+.err{color:var(--red)!important;min-height:1.4em}
+.toast{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);background:rgba(20,24,28,.9);color:#fff;font-size:13px;padding:8px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;white-space:nowrap}
+.toast.on{opacity:1}
+.cform[data-type=dm] .nodm,.cform:not([data-type=dm]) .only-dm,.cform:not([data-type=board]) .only-board{display:none}
+@media(prefers-reduced-motion:reduce){.dots i{animation:none}.bub,.toast{transition:none}}
+@media(max-width:760px){.tabs{display:flex}.phones{grid-template-columns:minmax(0,1fr)}.phone:not(.on){display:none}.phone{height:calc(100vh - 150px)}}
+@media(max-width:600px){h1{font-size:26px}.phone{border-radius:28px;padding:4px 6px 6px}.screen{border-radius:24px}}
+.nav{display:flex;border-top:1px solid var(--line);background:var(--screen);padding-bottom:10px}
+.nav[hidden]{display:none}
+.nav button{flex:1;border:0;background:none;color:var(--sub);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;padding:8px 0 2px;min-height:52px;position:relative}
+.nav button svg{width:24px;height:24px}
+.nav button[aria-current=page]{color:var(--accent);font-weight:700}
+.nav i{position:absolute;top:4px;left:calc(50% + 6px);font-style:normal;background:var(--red);color:#fff;border-radius:999px;font-size:10px;line-height:16px;min-width:16px;padding:0 4px}
+.nav i:empty{display:none}
+.homebody{flex:1;overflow-y:auto;padding:12px 14px 20px}
+.homebody h4{font-size:13px;color:var(--sub);margin:20px 2px 4px;font-weight:500}
+.hcard{display:flex;gap:14px;align-items:center;padding:14px;border-radius:18px;background:var(--soft)}
+.av.big{width:72px;height:72px;font-size:28px}
+.hinfo{display:flex;flex-direction:column;min-width:0}
+.fld input[type=date]{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:0 12px;min-height:44px}
+.cake{width:20px;height:20px;flex:none;color:#d9577a}
+.bnote{display:flex;align-items:center;gap:8px;margin:10px 2px 0;padding:10px 12px;border-radius:12px;background:light-dark(#fde8ef,#3a2230);color:var(--ink);font-size:14px}
+.hinfo b{font-size:19px}.hinfo span{font-size:13px;color:var(--sub)}.hinfo small{font-size:12px;color:var(--sub);margin-top:2px}
+.frow{display:flex;align-items:center;gap:10px;width:100%;padding:8px 2px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;min-height:60px}
+.frow .n{flex:1;display:flex;flex-direction:column;font-size:15px;min-width:0}
+.frow .n small{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frow.found{background:var(--soft);border-radius:14px;padding:8px 10px;border:0;margin-top:12px}
+.mini{flex:none;border:1px solid var(--line);background:var(--screen);color:var(--ink);border-radius:999px;font-size:13px;padding:0 14px;min-height:36px}
+.mini.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.empty{font-size:13px;color:var(--sub);padding:10px 2px}
+.nrow{display:flex;gap:12px;align-items:flex-start;padding:12px 4px;border-bottom:1px solid var(--line)}
+.nrow.new{background:light-dark(#f0faf3,#18291f);margin:0 -14px;padding:12px 18px}
+.nrow .nt{flex:1;min-width:0}
+.nrow p{margin:0;font-size:14px;line-height:1.5}
+.nrow small{display:block;font-size:12px;color:var(--sub);margin-top:2px}
+.nact{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.nic{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:light-dark(#fde8ef,#3a2230)}
+.nic .cake{width:24px;height:24px}
+.qr{display:flex;flex-direction:column;align-items:center;gap:6px;margin:8px 0}
+.qr svg{width:180px;height:180px;border-radius:12px;background:#fff}
+.qr small{font-size:12px;color:var(--sub)}
+.card h4{font-size:14px;margin:14px 4px 0}
+.filebtn2{position:relative;flex:1 1 120px;min-height:44px;border-radius:12px;border:1px solid var(--line);color:var(--ink);font-size:15px;display:grid;place-items:center;cursor:pointer}
+.filebtn2 input{position:absolute;width:1px;height:1px;opacity:0}
+.filebtn2:focus-within{outline:3px solid #3b82f6;outline-offset:2px}
+.linkbtn{border:0;background:none;color:#2b6cb0;font-size:13px;text-decoration:underline;padding:10px 4px;min-height:44px;text-align:left}
+video.cam{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin-top:10px;background:#000}
+video.cam[hidden]{display:none}
+.mlist .rt{display:flex;flex-wrap:wrap;gap:2px 8px;justify-content:flex-end;align-items:center}
+.login{background:linear-gradient(180deg,light-dark(#e9f8ef,#14261b),var(--screen) 45%)}
+.lgwrap{flex:1;overflow-y:auto;padding:28px 18px 20px}
+.lglogo{width:64px;height:64px;border-radius:20px;background:var(--accent);color:#fff;display:grid;place-items:center;margin:0 auto 10px}
+.lglogo svg{width:32px;height:32px}
+.lgwrap h2{text-align:center;font-size:24px;margin:0}
+.lgsub{text-align:center;font-size:13px;color:var(--sub);margin:6px 0 10px}
+.pwrow{display:flex;gap:6px;align-items:center;margin-top:4px}
+.pwrow input{margin-top:0!important;flex:1}
+.lform[hidden],.tform[hidden],.rgform[hidden]{display:none}
+.lgsub.mode{font-size:12px;background:var(--soft);border-radius:10px;padding:6px 10px}
+body.server #ph1,body.server .tabs,body.server #reset{display:none!important}
+body.server .phones{grid-template-columns:minmax(0,1fr)}
+.demo{margin-top:18px;border:1px dashed var(--line);border-radius:14px;padding:4px 12px 8px;font-size:13px}
+.demo summary,.demo>p{min-height:40px;display:flex;align-items:center;color:var(--sub);margin:0}
+.demo[hidden]{display:none}
+.demo table{width:100%;border-collapse:collapse}
+.demo td{padding:6px 2px;border-top:1px solid var(--line);vertical-align:middle}
+.demo code{font-size:12px;overflow-wrap:anywhere}
+.who svg{width:14px;height:14px;vertical-align:-2px}
+.meter{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin:6px 4px 2px}
+.meter i{display:block;height:100%;width:0;transition:width .2s}
+.hint{font-size:12px!important;margin:2px 4px!important}
+.cipher{list-style:none;padding:0;margin:6px 0}
+.cipher li{padding:8px 4px;border-top:1px solid var(--line);font-size:12px;color:var(--sub)}
+.cipher code{display:block;font-size:11px;color:var(--ink);overflow-wrap:anywhere;margin-top:2px}
+.secret{font-size:15px;letter-spacing:.08em;text-align:center;overflow-wrap:anywhere;background:var(--soft);border-radius:10px;padding:8px}
+.e2e{text-align:center;margin:6px 0 2px}
+.e2e .pill{background:rgba(255,255,255,.45);color:light-dark(#1d2b3b,#e8edf2)}
+.e2e svg{width:12px;height:12px;vertical-align:-1px}
+.boot{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);color:var(--sub);font-size:15px;z-index:50;text-align:center;padding:20px}
+.boot[hidden]{display:none}
+.row .r svg{width:13px;height:13px;color:var(--sub);vertical-align:-2px;margin-right:2px}
+.row.pinned{background:light-dark(#fff6e0,#2b2413);box-shadow:inset 5px 0 0 #f08c00}
+.pinic{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#f08c00;color:#fff;margin-right:6px;vertical-align:-3px}
+.pinic svg{width:12px;height:12px;fill:currentColor}
+.sec{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--sub);padding:10px 16px 4px;background:var(--screen)}
+.sec.pinsec{color:#c26a00}
+.sec svg{width:14px;height:14px;fill:currentColor}
+/* ホーム画面から起動したとき（PWA）は、1台分を全画面で表示 */
+@media (display-mode: standalone){
+  header.top{display:none}
+  .tabs{display:flex;position:sticky;top:0;z-index:5;margin:0;max-width:none;padding:calc(env(safe-area-inset-top) + 6px) 8px 6px;background:var(--bg)}
+  .tabs button{min-height:36px;font-size:13px}
+  .phones{padding:0;gap:0;grid-template-columns:minmax(0,1fr);max-width:none}
+  .phone,.phone.on{max-width:none;width:100%;height:calc(100dvh - 48px - env(safe-area-inset-top));min-height:0;border-radius:0;padding:0;background:none;box-shadow:none}
+  .phone:not(.on){display:none}
+  .who{display:none}
+  .screen{height:100%;border-radius:0}
+  .nav,form.comp{padding-bottom:calc(env(safe-area-inset-bottom) + 8px)}
+  .lgwrap{padding-bottom:calc(env(safe-area-inset-bottom) + 20px)}
+}
+.mlist .ban{border:1px solid var(--red);color:var(--red);background:none;border-radius:999px;font-size:12px;padding:0 10px;min-height:32px}
+.hidelist{list-style:none;margin:4px 0;padding:0}
+.card .btnrow .primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.hidelist li{display:flex;align-items:center;gap:10px;padding:6px 4px;border-top:1px solid var(--line);font-size:14px}
+.hidelist li span{flex:1}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>トーク</h1>
+    <p class="note" id="intro">試用モードでは、2台のスマホに別々のアカウントでログインして試せます。メッセージは端末で暗号化され、データはこのブラウザに保存されます。吹き出しやトーク一覧の行を右クリック（スマホは長押し）でメニュー、トーク一覧の＋でグループ・掲示板の作成、ホームでプロフィール編集と友だち追加、お知らせで誕生日や友だち申請を確認できます。「サンプルの4人で試す」を押すと、会話の入ったサンプルを作れます。</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <button class="reset" id="install" type="button" hidden>ホーム画面に追加</button>
+    <button class="reset" id="reset" type="button">データをすべて消す</button>
+  </div>
+  <p class="note" id="ioshint" hidden style="flex-basis:100%">iPhone・iPadでは、Safari の共有ボタンから「ホーム画面に追加」を選ぶとアプリとして使えます。</p>
+</header>
+<div class="tabs" role="tablist">
+  <button type="button" role="tab" data-tab="0" aria-selected="true">画面1</button>
+  <button type="button" role="tab" data-tab="1" aria-selected="false">画面2</button>
+</div>
+<main class="phones" id="phones"></main>
+<div class="boot" id="boot" role="status">読み込んでいます…</div>
+
+<script>
+{
+const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR, EDIT_LIMIT = 30 * MIN, GRACE = 5000, LONG = 500, MOVE = 10;
+const COLORS = ['#e98a3b', '#4f9aa6', '#7a6fd0', '#d9577a', '#4a9d5b', '#b8901c'];
+let IDS = [];
+const $ = id => document.getElementById(id);
+/* サーバー設定（config.js の TALK_CONFIG）があればサーバーにつなぐ。なければこの端末だけで動く試用モード */
+const CFG = window.TALK_CONFIG || {};
+const CFG_KEY = CFG.supabaseKey || CFG.supabaseAnonKey || '';
+const SERVER = !!(CFG.supabaseUrl && CFG_KEY && window.supabase && window.supabase.createClient);
+const PUSH = SERVER && !!CFG.vapidPublicKey; // 通知（アプリを閉じていても届く）の設定があるか
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const hm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+const md = t => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + '(' + WD[d.getDay()] + ')'; };
+function dayLabel(t) {
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  if (dayKey(t) === dayKey(Date.now())) return '今日 ' + md(t);
+  if (dayKey(t) === dayKey(y)) return '昨日 ' + md(t);
+  return new Date(t).getFullYear() + '/' + md(t);
+}
+const ICON = {
+  reply: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v5"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
+  part: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><path d="M8 12h8"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  unsend: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  del: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>',
+  hist: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  people: '<circle cx="9" cy="8" r="4"/><path d="M2 21v-1a7 7 0 0 1 14 0v1"/><path d="M16 4a4 4 0 0 1 0 8M22 21v-1a7 7 0 0 0-4-6"/>',
+  pin: '<path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/>',
+  mega: '<path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M17 9a3 3 0 0 1 0 6"/>',
+  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
+  chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.4A8 8 0 1 1 21 12z"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7a13 13 0 0 1-2.4 3.5M6.6 6.6C4.4 8 2.8 10.2 2 12c1 2.5 5 7 10 7a9.6 9.6 0 0 0 4.8-1.3"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  leave: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
+  ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'
+};
+const ic = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+
+/* ---------- データ ---------- */
+let S, P;
+const typeTimers = {};
+const sysMsg = (room, text, ts) => ({ id: ++S.seq, room, type: 'system', text, ts });
+const newMsgId = () => { const a = crypto.getRandomValues(new Uint32Array(2)); return (a[0] & 0xfffff) * 4294967296 + a[1]; };
+const uMsg = (room, sender, text, ts, readBy = [], o = {}) => Object.assign({ id: SERVER ? newMsgId() : ++S.seq, room, type: 'user', sender, _p: text, enc: null, ver: 1, ep: 0, ts, readBy: new Set(readBy), edited: false, editedAt: 0, history: [], unsent: false, noReply: false, pending: false, until: 0, replyTo: null }, o);
+const jpDate = t => { const d = new Date(t); return (d.getMonth() + 1) + '月' + d.getDate() + '日'; };
+function emptyState() {
+  return { seq: 0, rooms: [], msgs: [], typing: {}, per: {}, users: {}, friends: {}, dismissed: {}, notices: {}, reqTs: {}, seenBday: {}, samples: false };
+}
+function ensureUser(u) {
+  S.friends[u] = S.friends[u] || new Set(); S.dismissed[u] = S.dismissed[u] || new Set();
+  S.notices[u] = S.notices[u] || []; S.seenBday[u] = S.seenBday[u] || new Set();
+  S.per[u] = Object.assign({ autoRead: true, autoPin: true, deleted: new Set(), pinHidden: new Set(), rpins: new Map(), hidden: new Map(), cleared: new Map(), seenN: new Set() }, S.per[u] || {});
+}
+const refreshIds = () => { IDS = Object.keys(S.users); };
+const newPhone = user => ({ user, tab: 'home', add: null, room: null, editing: null, replying: null, noReply: false, sheet: null, draftImg: undefined });
+
+const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const bd = (days, year) => { const d = new Date(Date.now() + days * DAY); return year + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const DEMO_PW = { A: 'Mountain-Walk-26', B: 'Coffee#Latte2026', C: 'Tent!Fire2026', D: 'Office$Notice26' };
+/* 試用モードだけ：サンプルの4人と会話を作る（サーバーにつないだ公開版では使わない） */
+async function createSamples() {
+  const now = Date.now();
+  const y = new Date(); y.setDate(y.getDate() - 1); y.setHours(20, 0, 0, 0);
+  const yt = y.getTime();
+  S = emptyState(); S.samples = true; S.users = {
+    A: { name: 'たろう', uid: 'taro_01', bio: '週末はだいたい山にいます', color: COLORS[0], img: '', bday: bd(0, 1995), bdayShow: true, bdayYear: false },
+    B: { name: 'はなこ', uid: 'hanako_02', bio: 'コーヒーが好き', color: COLORS[1], img: '', bday: '1997-03-14', bdayShow: true, bdayYear: true },
+    C: { name: 'けんた', uid: 'kenta_03', bio: 'キャンプ係です', color: COLORS[2], img: '', bday: '1994-08-02', bdayShow: false, bdayYear: false },
+    D: { name: 'みさき', uid: 'misaki_04', bio: '総務部。お知らせ担当', color: COLORS[3], img: '', bday: bd(3, 1990), bdayShow: true, bdayYear: false } };
+  // 友だち（一方向）：みさきはたろうを追加済みだが、たろうはまだ追加していない
+  S.friends = { A: new Set(['B', 'C']), B: new Set(['A', 'D']), C: new Set(['A', 'D']), D: new Set(['A', 'B', 'C']) };
+  S.dismissed = { A: new Set(), B: new Set(), C: new Set(), D: new Set() };
+  // お知らせ：友だち成立は保存、申請と誕生日はその時の状態から作る
+  S.notices = { A: [{ id: 'n1', type: 'friend', who: 'C', ts: now - 30 * HOUR, read: true }], B: [], C: [{ id: 'n2', type: 'friend', who: 'A', ts: now - 30 * HOUR, read: true }], D: [] };
+  S.reqTs = { 'D>A': now - 2 * HOUR };
+  S.seenBday = { A: new Set(), B: new Set(), C: new Set(), D: new Set() };
+  refreshIds(); IDS.forEach(ensureUser);
+  const dm = { id: 'dm:A:B', type: 'dm', members: ['A', 'B'] };
+  const camp = { id: 'g1', type: 'group', name: '週末キャンプ', members: ['C', 'A', 'B', 'D'], owner: 'C', editors: ['A'], color: COLORS[4] };
+  const board = { id: 'b1', type: 'board', name: '部署のお知らせ', members: ['D', 'A', 'B', 'C'], owner: 'D', speakers: ['D', 'A'], editors: [], color: COLORS[5] };
+  S.rooms = [dm, camp, board];
+  S.per.A.rpins.set(camp.id, now); // たろうは「週末キャンプ」をピン留めしている
+  const M = S.msgs;
+  M.push(sysMsg(dm.id, 'たろうとはなこがトークを開始しました', yt));
+  M.push(uMsg(dm.id, 'B', 'こんばんは！明日の打ち合わせって何時からだっけ？', yt + MIN, ['A']));
+  const r10 = uMsg(dm.id, 'A', '10時からだよ。会議室Bで！', yt + 4 * MIN, ['B']); M.push(r10);
+  M.push(uMsg(dm.id, 'B', '了解、ありがとう', yt + 5 * MIN, ['A'], { replyTo: r10.id }));
+  M.push(uMsg(dm.id, 'A', '今日はよろしくね', now - 50 * MIN, ['B']));
+  M.push(uMsg(dm.id, 'B', 'こちらこそ！少し早めに行きます', now - 48 * MIN, ['A']));
+  M.push(uMsg(dm.id, 'A', '資料を共有フォルダに入れました。時間があるときに見ておいてください', now - 46 * MIN, ['B'], { noReply: true }));
+  M.push(uMsg(dm.id, 'A', '明日の15時に駅前のカフェで振り返りしない？', now - 3 * MIN, [], { edited: true, editedAt: now - 2 * MIN, history: [{ text: '明日の14時に駅前のカフェで振り返りしない？', ts: now - 3 * MIN }] }));
+  const gt = yt - 2 * HOUR;
+  M.push(sysMsg(camp.id, 'けんたがグループ「週末キャンプ」を作成しました', gt));
+  M.push(sysMsg(camp.id, 'たろう、はなこ、みさきが参加しました', gt));
+  M.push(uMsg(camp.id, 'C', `${jpDate(now + 3 * DAY)}の9時に駅前ロータリー集合でどうかな？`, gt + 5 * MIN, ['A', 'B', 'D']));
+  M.push(uMsg(camp.id, 'D', 'いいね！テントは私が持っていきます', gt + 9 * MIN, ['A', 'C']));
+  M.push(uMsg(camp.id, 'A', 'じゃあ食材は僕が買っておくね', now - 20 * MIN, ['C', 'D']));
+  const bt = yt - 26 * HOUR;
+  M.push(sysMsg(board.id, 'みさきが掲示板「部署のお知らせ」を作成しました', bt));
+  M.push(sysMsg(board.id, '発言できる人：みさき、たろう', bt));
+  M.push(uMsg(board.id, 'D', `全体会議は${jpDate(now + 14 * DAY)}の14時に大会議室で行います。`, bt + 10 * MIN, ['A', 'B', 'C']));
+  M.push(uMsg(board.id, 'A', '会議の資料は前日までに共有フォルダに置きます', now - 30 * MIN, ['D']));
+  // ここから暗号化：アカウント（パスワード照合データ・鍵ペア）を作り、本文を暗号文に置き換える
+  for (const u of IDS) { const { wrapKey, ...acc } = await makeAccount(DEMO_PW[u], S.users[u].uid); Object.assign(S.users[u], acc, { totp: '', totpLast: 0 }); }
+  S.users.D.totp = b32enc(rnd(20)); // みさきは2段階認証をオンにしておく
+  for (const r of S.rooms) {
+    const k = await newRoomKey(r);
+    for (const m of S.msgs) {
+      if (m.room !== r.id || m.type !== 'user') continue;
+      m.enc = await seal(k, m._p, aad(r.id, m.id));
+      const hs = m.history; m.history = [];
+      for (let h = 0; h < hs.length; h++) m.history.push({ ts: hs[h].ts, enc: await seal(k, hs[h].text, aad(r.id, m.id, h)) });
+      delete m._p;
+    }
+  }
+}
+
+/* ---------- 共通の判定 ---------- */
+const room = id => S.rooms.find(r => r.id === id);
+const msgOf = id => S.msgs.find(m => m.id === id);
+const GHOST = { name: '（不明なユーザー）', uid: '', bio: '', color: '#8a94a0', img: '', bday: '', bdayShow: false, bdayYear: false };
+const usr = u => (S.users && S.users[u]) || GHOST;
+const uname = u => usr(u).name;
+const names = list => list.map(uname).join('、');
+const clearedAt = (rid, u) => (S.per[u] && S.per[u].cleared.get(rid)) || 0;
+const roomMsgs = (rid, u) => S.msgs.filter(m => m.room === rid && (!m.pending || m.sender === u) && m.ts > clearedAt(rid, u));
+const deliveredIn = rid => S.msgs.filter(m => m.room === rid && !m.pending);
+const canPost = (r, u) => r.members.includes(u) && (r.type !== 'board' || r.speakers.includes(u));
+const partner = (r, u) => r.members.find(x => x !== u) || u;
+const roomName = (r, u) => r.type === 'dm' ? uname(partner(r, u)) : r.name;
+const alive = (m, u) => m.type === 'user' && !m.unsent && !m.pending && !S.per[u].deleted.has(m.id);
+const unreadIn = (rid, u) => deliveredIn(rid).filter(m => m.ts > clearedAt(rid, u) && m.type === 'user' && m.sender !== u && !m.readBy.has(u) && !m.unsent && !S.per[u].deleted.has(m.id));
+const typersIn = (rid, u) => IDS.filter(x => x !== u && S.typing[x] === rid);
+
+function avHtml(u, cls = 'av', btn = false) {
+  const p = usr(u);
+  const st = p.img ? `background-color:${p.color};background-image:url(${p.img})` : `background:${p.color}`;
+  const inner = p.img ? '' : esc(p.name.slice(0, 1) || '?');
+  return btn ? `<button type="button" class="${cls}" style="${st}" data-prof="${u}" aria-label="${esc(p.name)}のプロフィール">${inner}</button>`
+    : `<span class="${cls}" style="${st}">${inner}</span>`;
+}
+function roomAv(r, u, cls = 'av') {
+  if (r.type === 'dm') return avHtml(partner(r, u), cls);
+  return `<span class="${cls}" style="background:${r.color}">${r.type === 'board' ? ic('mega') : esc(r.name.slice(0, 1))}</span>`;
+}
+function readLabel(m, r) {
+  const n = [...m.readBy].filter(x => x !== m.sender && r.members.includes(x)).length;
+  if (!n) return '';
+  return r.type === 'dm' ? '既読' : '既読 ' + n;
+}
+const unsentLabel = (m, u, r) => m.sender === u ? '送信を取り消しました' : r.type === 'dm' ? '相手が送信取り消ししました' : uname(m.sender) + 'が送信取り消ししました';
+
+const readTimers = {};
+function pushRead(rid) { if (!SERVER) return; clearTimeout(readTimers[rid]); readTimers[rid] = setTimeout(() => rpc('mark_read', { room: rid }).catch(() => {}), 600); }
+function markRead() {
+  P.forEach(p => {
+    if (!p.user || !p.room || !S.per[p.user] || !S.per[p.user].autoRead) return;
+    let changed = false;
+    deliveredIn(p.room).forEach(m => { if (m.type === 'user' && m.sender !== p.user && !m.readBy.has(p.user)) { m.readBy.add(p.user); changed = true; } });
+    if (changed) pushRead(p.room);
+  });
+}
+
+/* 約束の検出：日時（＋あれば場所）を含む発言から、これから先の予定だけを取り出す */
+function pinOf(m, raw) {
+  const text = raw.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/：/g, ':');
+  const tm = text.match(/(\d{1,2})(?:時(?!間)(半|(\d{1,2})分)?|:(\d{2}))/);
+  if (!tm) return null;
+  let h = +tm[1];
+  const mi = tm[2] === '半' ? 30 : tm[3] ? +tm[3] : tm[4] ? +tm[4] : 0;
+  if (h > 24 || mi > 59) return null;
+  if (/(午後|夜|夕方)\s*$/.test(text.slice(0, tm.index)) && h < 12) h += 12;
+  const b = new Date(m.ts);
+  let d = new Date(b.getFullYear(), b.getMonth(), b.getDate()), dm;
+  if (/明後日|あさって/.test(text)) d.setDate(d.getDate() + 2);
+  else if (/明日|あした/.test(text)) d.setDate(d.getDate() + 1);
+  else if ((dm = text.match(/(\d{1,2})月(\d{1,2})日/) || text.match(/(\d{1,2})\/(\d{1,2})(?!\d)/))) {
+    const nd = new Date(b.getFullYear(), +dm[1] - 1, +dm[2]);
+    if (nd < d) nd.setFullYear(nd.getFullYear() + 1);
+    d = nd;
+  }
+  d.setHours(h, mi, 0, 0);
+  const after = text.slice(tm.index + tm[0].length).replace(/^\s*(から|より|頃|ごろ|くらい|ぐらい|に)*\s*/, '');
+  const pm = after.match(/^(?:[^\s、。,！!？?]{0,4}[、。]\s*)?([^\s、。,！!？?「」]{1,14}?)(?:で|にて|に集合|集合)/);
+  return { at: d.getTime(), place: pm ? pm[1] : '' };
+}
+function pinDay(t) {
+  const tm = new Date(); tm.setDate(tm.getDate() + 1);
+  if (dayKey(t) === dayKey(Date.now())) return '今日 ' + md(t);
+  if (dayKey(t) === dayKey(tm)) return '明日 ' + md(t);
+  return new Date(t).getFullYear() === new Date().getFullYear() ? md(t) : new Date(t).getFullYear() + '/' + md(t);
+}
+function pinsFor(rid, u) {
+  if (!S.per[u].autoPin) return [];
+  const now = Date.now();
+  return deliveredIn(rid).filter(m => m.ts > clearedAt(rid, u) && alive(m, u) && !S.per[u].pinHidden.has(m.id))
+    .map(m => ({ m, p: pinOf(m, tx(m, u)) })).filter(x => x.p && x.p.at > now).sort((a, b) => a.p.at - b.p.at);
+}
+
+
+/* ---------- 暗号（Web Crypto API） ----------
+   ・パスワード：PBKDF2-SHA256（60万回）で伸長。前半はログイン照合用（さらにSHA-256）、後半は秘密鍵を守る鍵
+   ・各ユーザー：ECDH P-256 の鍵ペア。秘密鍵はパスワード由来の鍵で AES-GCM 暗号化して保存
+   ・各トーク：AES-GCM 256bit のトーク鍵。メンバーごとに ECDH で包んで（AES-KW）配る
+   ・各メッセージ：トーク鍵で AES-GCM 暗号化。トークIDとメッセージIDを追加認証データに含め、入れ替えを防ぐ */
+const PBKDF2_ITER = 600000, IDLE_LIMIT = 10 * MIN, LOCK_AFTER = 5;
+const enc8 = new TextEncoder(), dec8 = new TextDecoder();
+const b64 = buf => { const a = new Uint8Array(buf); let s = ''; for (let k = 0; k < a.length; k++) s += String.fromCharCode(a[k]); return btoa(s); };
+const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+const ECDH = { name: 'ECDH', namedCurve: 'P-256' };
+const aad = (rid, mid, h) => enc8.encode(rid + '|' + mid + (h === undefined ? '' : '|h' + h));
+async function stretch(pw, salt) {
+  const base = await crypto.subtle.importKey('raw', enc8.encode(pw.normalize('NFKC')), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PBKDF2_ITER }, base, 512));
+  const verifier = b64(await crypto.subtle.digest('SHA-256', bits.slice(0, 32)));
+  const wrapKey = await crypto.subtle.importKey('raw', bits.slice(32), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  return { verifier, wrapKey };
+}
+function safeEq(a, b) { if (a.length !== b.length) return false; let d = 0; for (let k = 0; k < a.length; k++) d |= a.charCodeAt(k) ^ b.charCodeAt(k); return d === 0; }
+// ソルトはIDから決める（ログイン前にサーバーへ問い合わせずに計算できるように）
+async function saltFor(handle) { return new Uint8Array(await crypto.subtle.digest('SHA-256', enc8.encode('talkapp-salt:' + String(handle).toLowerCase()))).slice(0, 16); }
+async function makeKeys(wrapKey) {
+  const kp = await crypto.subtle.generateKey(ECDH, true, ['deriveKey']);
+  const pub = await crypto.subtle.exportKey('jwk', kp.publicKey);
+  const iv = rnd(12), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, wrapKey, await crypto.subtle.exportKey('pkcs8', kp.privateKey));
+  return { pub, priv: { iv: b64(iv), ct: b64(ct) } };
+}
+async function makeAccount(pw, handle) {
+  const { verifier, wrapKey } = await stretch(pw, await saltFor(handle));
+  return { verifier, wrapKey, ...(await makeKeys(wrapKey)) };
+}
+async function wrapFor(roomKey, pubJwk) {
+  const pub = await crypto.subtle.importKey('jwk', pubJwk, ECDH, false, []);
+  const eph = await crypto.subtle.generateKey(ECDH, true, ['deriveKey']);
+  const kw = await crypto.subtle.deriveKey({ name: 'ECDH', public: pub }, eph.privateKey, { name: 'AES-KW', length: 256 }, false, ['wrapKey']);
+  return { epk: await crypto.subtle.exportKey('jwk', eph.publicKey), w: b64(await crypto.subtle.wrapKey('raw', roomKey, kw, 'AES-KW')) };
+}
+async function unwrapRoom(entry, priv) {
+  const epk = await crypto.subtle.importKey('jwk', entry.epk, ECDH, false, []);
+  const kw = await crypto.subtle.deriveKey({ name: 'ECDH', public: epk }, priv, { name: 'AES-KW', length: 256 }, false, ['unwrapKey']);
+  return crypto.subtle.unwrapKey('raw', unb64(entry.w), kw, 'AES-KW', { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+}
+async function genRoomKey(members) {
+  const k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+  const keys = {};
+  for (const x of members) keys[x] = await wrapFor(k, usr(x).pub);
+  return { k, keys };
+}
+async function newRoomKey(r) {
+  const { k, keys } = await genRoomKey(r.members);
+  r.ring = [...(r.ring || []), { keys }]; r.needRotate = false;
+  return k;
+}
+/* 退会・追放のあとは鍵を作り直し、残ったメンバーにだけ配る（抜けた人は以後のメッセージを読めない） */
+async function rotateKey(r, u) {
+  if (SERVER) {
+    const ep = curEp(r) + 1, { k, keys } = await genRoomKey(r.members);
+    await rpc('rotate_key', { room: r.id, epoch: ep, keys });
+    SESS[u].roomKeys.set(r.id + '#' + ep, k);
+    r.ring.push({ keys: { [u]: keys[u] } }); r.needRotate = false;
+    return k;
+  }
+  const k = await newRoomKey(r);
+  SESS[u].roomKeys.set(r.id + '#' + (r.ring.length - 1), k);
+  return k;
+}
+const curEp = r => (r.ring ? r.ring.length : 1) - 1;
+async function sendKey(r, u) {
+  if (r.needRotate) {
+    try { await rotateKey(r, u); }
+    catch (e) { if (!SERVER) throw e; await refreshNow(); } // ほかの人が先に作り直した場合は読み込み直す
+  }
+  return SESS[u] && SESS[u].roomKeys.get(r.id + '#' + curEp(r));
+}
+async function seal(key, text, ad) { const iv = rnd(12); return { iv: b64(iv), ct: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: ad }, key, enc8.encode(text))) }; }
+async function openBox(key, box, ad) { return dec8.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv), additionalData: ad }, key, unb64(box.ct))); }
+
+/* ログイン中の端末だけが持つ情報（秘密鍵・トーク鍵・復号した本文）。ログアウトで消える */
+const SESS = {};
+const tx = (m, u) => m.type === 'system' ? m.text : (SESS[u] && SESS[u].dec.get(m.id) || { text: '（復号中…）' }).text;
+const hx = (m, u, k) => ((SESS[u] && SESS[u].dec.get(m.id) || {}).hist || [])[k] ?? '（復号中…）';
+let syncing = false, syncAgain = false;
+async function syncDecrypt() {
+  if (syncing) { syncAgain = true; return; }
+  syncing = true;
+  try {
+    do {
+      syncAgain = false;
+      for (const u of Object.keys(SESS)) {
+        const se = SESS[u];
+        for (const r of S.rooms.filter(x => x.members.includes(u))) {
+          for (let e = 0; e < (r.ring || []).length; e++) {
+            const kid = r.id + '#' + e, ent = r.ring[e].keys[u];
+            if (!se.roomKeys.has(kid) && ent) { try { se.roomKeys.set(kid, await unwrapRoom(ent, se.priv)); } catch (err) { /* 読めない世代は飛ばす */ } }
+          }
+          for (const m of S.msgs) {
+            if (m.room !== r.id || m.type !== 'user' || !m.enc) continue;
+            const c = se.dec.get(m.id); if (c && c.ver === m.ver) continue;
+            const k = se.roomKeys.get(r.id + '#' + (m.ep || 0)); if (!k) continue;
+            try {
+              const text = await openBox(k, m.enc, aad(r.id, m.id)), hist = [];
+              for (let h = 0; h < m.history.length; h++) hist.push(await openBox(k, m.history[h].enc, aad(r.id, m.id, h)));
+              se.dec.set(m.id, { ver: m.ver, text, hist });
+            } catch (e) { se.dec.set(m.id, { ver: m.ver, text: '（このメッセージは改ざんされているか、復号できませんでした）', hist: [] }); }
+          }
+        }
+      }
+    } while (syncAgain);
+  } finally { syncing = false; }
+  render();
+}
+
+/* 2段階認証（TOTP / RFC 6238） */
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function b32enc(bytes) { let bits = 0, val = 0, out = ''; for (const b of bytes) { val = (val << 8) | b; bits += 8; while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; } } if (bits > 0) out += B32[(val << (5 - bits)) & 31]; return out; }
+function b32dec(t) { let bits = 0, val = 0; const out = []; for (const ch of t.replace(/=+$/, '')) { const v = B32.indexOf(ch); if (v < 0) continue; val = (val << 5) | v; bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; } } return new Uint8Array(out); }
+async function totpAt(secret, counter) {
+  const buf = new ArrayBuffer(8), dv = new DataView(buf);
+  dv.setUint32(0, Math.floor(counter / 2 ** 32)); dv.setUint32(4, counter >>> 0);
+  const key = await crypto.subtle.importKey('raw', b32dec(secret), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+  const h = new Uint8Array(await crypto.subtle.sign('HMAC', key, buf)), o = h[h.length - 1] & 15;
+  return String((((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3]) % 1e6).padStart(6, '0');
+}
+const stepNow = () => Math.floor(Date.now() / 30000);
+async function checkTotp(secret, code, last) {
+  if (!/^\d{6}$/.test(code)) return 0;
+  for (const d of [0, -1, 1]) { const c = stepNow() + d; if (c > (last || 0) && await totpAt(secret, c) === code) return c; }
+  return 0;
+}
+const otpUri = u => `otpauth://totp/${encodeURIComponent('トークアプリ:' + S.users[u].uid)}?secret=${S.users[u].totp || P.find(p => p.user === u)?.newTotp}&issuer=${encodeURIComponent('トークアプリ')}&digits=6&period=30`;
+
+/* パスワードの強さ */
+function pwIssues(pw, handle) {
+  const out = [], base = String(handle || '').split('_')[0].toLowerCase();
+  if (pw.length < 10) out.push('10文字以上にしてください');
+  if ([/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter(r => r.test(pw)).length < 3) out.push('英小文字・英大文字・数字・記号のうち3種類以上を使ってください');
+  if (base.length >= 3 && pw.toLowerCase().includes(base)) out.push('IDの文字列を含めないでください');
+  if (/(.)\1\1/.test(pw)) out.push('同じ文字を3回以上続けないでください');
+  if (/password|qwerty|123456|abcdef|letmein/i.test(pw)) out.push('よく使われる文字列は避けてください');
+  return out;
+}
+function pwScore(pw) {
+  let sc = Math.min(4, Math.floor(pw.length / 4)) + [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter(r => r.test(pw)).length;
+  if (/(.)\1\1|password|qwerty|123456/i.test(pw)) sc -= 3;
+  return sc <= 3 ? ['弱い', 25, '#e5484d'] : sc <= 5 ? ['ふつう', 55, '#d9a400'] : sc <= 7 ? ['強い', 80, '#2f9e55'] : ['とても強い', 100, '#1d7a3e'];
+}
+
+/* ログイン試行の制限：5回失敗でロック、以後失敗するたびに時間を倍に */
+const AUTH = {};
+const lockLeft = k => { const a = AUTH[k]; return a && a.until > Date.now() ? Math.ceil((a.until - Date.now()) / 1000) : 0; };
+function failAuth(k) { const a = AUTH[k] || (AUTH[k] = { fails: 0, until: 0 }); a.fails++; if (a.fails >= LOCK_AFTER) a.until = Date.now() + 30000 * 2 ** (a.fails - LOCK_AFTER); return a; }
+
+
+/* ---------- 端末内への保存（IndexedDB）----------
+   試用モード：アカウント・トーク・設定をまるごと保存（本文は暗号文のまま。鍵はパスワードで守られている）
+   サーバーモード：この端末だけの設定（ピン留め・非表示・削除など）を保存 */
+const DBN = 'talkapp', ST = 'kv';
+let dbp = null;
+function db() {
+  if (!dbp) dbp = new Promise((res, rej) => {
+    try { const q = indexedDB.open(DBN, 1); q.onupgradeneeded = () => q.result.createObjectStore(ST); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }
+    catch (e) { rej(e); }
+  });
+  return dbp;
+}
+async function dbGet(k) {
+  try { const d = await db(); return await new Promise((res, rej) => { const q = d.transaction(ST).objectStore(ST).get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+  catch (e) { return undefined; }
+}
+async function dbSet(k, v) {
+  try { const d = await db(); await new Promise((res, rej) => { const t = d.transaction(ST, 'readwrite'); t.objectStore(ST).put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); return true; }
+  catch (e) { return false; }
+}
+async function dbClear() {
+  try { const d = await db(); await new Promise((res, rej) => { const t = d.transaction(ST, 'readwrite'); t.objectStore(ST).clear(); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+  catch (e) { /* 保存できない環境では何もしない */ }
+}
+const pack = o => JSON.stringify(o, (k, v) => v instanceof Set ? { __set: [...v] } : v instanceof Map ? { __map: [...v] } : v);
+const unpack = t => JSON.parse(t, (k, v) => v && typeof v === 'object' && Array.isArray(v.__set) ? new Set(v.__set) : v && typeof v === 'object' && Array.isArray(v.__map) ? new Map(v.__map) : v);
+let saveTimer = null, booted = false;
+function savePrefs() { if (ME && S.per[ME]) return dbSet('prefs:' + ME, pack({ per: S.per[ME], dismissed: S.dismissed[ME], seenBday: S.seenBday[ME] })); }
+function saveSoon() {
+  if (!booted) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    if (SERVER) return savePrefs();
+    const { typing, ...rest } = S;
+    dbSet('state', pack({ S: rest, AUTH }));
+  }, 300);
+}
+
+/* ---------- サーバー（Supabase）との通信 ----------
+   書き込みはすべてサーバー側の関数（RPC）で行い、権限はサーバーが確認する。
+   変更の知らせ（リアルタイム）を受けたら、自分に関係するデータをまとめて読み直す。 */
+let sb = null, ME = null, rtChan = null, refreshTimer = null, refreshing = null, refreshAgain = false, pollTimer = null, lastTypingSent = 0;
+const typingChans = new Map();
+const emailFor = h => String(h).toLowerCase() + '@' + (CFG.emailDomain || 'example.com'); // ログイン用の内部アドレス（メールは送られない）
+function initServer() { sb = window.supabase.createClient(CFG.supabaseUrl, CFG_KEY, { auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false } }); }
+async function rpc(name, p = {}) {
+  const { data, error } = await sb.rpc(name, { p });
+  if (error) throw new Error(error.message || '通信に失敗しました');
+  return data;
+}
+const errText = e => { const m = String((e && e.message) || e || ''); return /fetch|network|Failed to/i.test(m) ? 'サーバーにつながりません。通信環境を確認してください' : m; };
+function bdayFromPublic(b) {
+  if (!b) return { bday: '', bdayShow: false, bdayYear: false };
+  if (b.startsWith('--')) return { bday: '2000' + b.slice(1), bdayShow: true, bdayYear: false };
+  return { bday: b, bdayShow: true, bdayYear: true };
+}
+function mergeFound(r) {
+  if (!S.users[r.id]) S.users[r.id] = Object.assign({ name: r.name, uid: r.handle, bio: r.bio || '', color: r.color, img: r.img || '', pub: r.pub, found: true }, bdayFromPublic(''));
+  S.friends[r.id] = S.friends[r.id] || new Set();
+  refreshIds();
+}
+function applyBoot(d) {
+  const me = d.me, users = {};
+  for (const x of d.profiles) users[x.id] = Object.assign({ name: x.name, uid: x.handle, bio: x.bio, color: x.color, img: x.img, pub: x.pub, totp: (S.users[x.id] || {}).totp || '' }, bdayFromPublic(x.bday));
+  if (users[me] && d.private) Object.assign(users[me], { priv: d.private.priv, bday: d.private.bday, bdayShow: d.private.bday_show, bdayYear: d.private.bday_year });
+  for (const [id, x] of Object.entries(S.users)) if (!users[id] && x.found) users[id] = x; // 検索で見つけた人は残す
+  S.users = users;
+  S.friends = {}; S.reqTs = {};
+  const set = id => S.friends[id] || (S.friends[id] = new Set());
+  for (const f of d.friends) { set(f.owner).add(f.friend); set(f.friend); S.reqTs[f.owner + '>' + f.friend] = f.ts; }
+  const lastRead = {};
+  S.rooms = d.rooms.map(r => {
+    const ms = r.members || [];
+    lastRead[r.id] = Object.fromEntries(ms.map(m => [m.user, m.last_read]));
+    return { id: r.id, type: r.type, name: r.name, owner: r.owner, color: r.color, speakers: r.speakers || [], editors: r.editors || [], banned: r.banned || [],
+      members: ms.map(m => m.user), needRotate: !!r.need_rotate, ring: Array.from({ length: r.epoch + 1 }, () => ({ keys: {} })) };
+  });
+  for (const k of d.keys) { const r = S.rooms.find(x => x.id === k.room); if (r && r.ring[k.epoch]) r.ring[k.epoch].keys[me] = k.entry; }
+  const pending = S.msgs.filter(m => m.pending && !d.messages.some(x => x.id === m.id));
+  S.msgs = d.messages.map(m => {
+    const lr = lastRead[m.room] || {}, hist = m.history || [];
+    return { id: m.id, room: m.room, type: m.kind, sender: m.sender, text: m.text, ts: m.ts, ep: m.ep, enc: m.enc, history: hist, ver: 1 + hist.length,
+      edited: !!m.edited_at, editedAt: m.edited_at || 0, unsent: m.unsent, noReply: m.no_reply, replyTo: m.reply_to, pending: false, until: 0,
+      readBy: new Set(Object.keys(lr).filter(x => x !== m.sender && lr[x] >= m.ts)) };
+  }).concat(pending);
+  refreshIds(); IDS.forEach(set); ensureUser(me);
+  // 友だち成立のお知らせ（お互いに追加している相手。30日以内のもの）
+  const per = S.per[me], since = Date.now() - 30 * DAY;
+  S.notices[me] = IDS.filter(x => x !== me && S.friends[me].has(x) && S.friends[x].has(me))
+    .map(x => ({ id: 'f-' + x, type: 'friend', who: x, ts: Math.max(S.reqTs[me + '>' + x] || 0, S.reqTs[x + '>' + me] || 0), read: per.seenN.has('f-' + x) }))
+    .filter(n => n.ts > since);
+}
+async function refreshNow() {
+  if (!SERVER || !ME) return;
+  if (refreshing) { refreshAgain = true; return refreshing; }
+  refreshing = (async () => {
+    try {
+      do { refreshAgain = false; const d = await rpc('bootstrap'); if (!ME || d.me !== ME) return; applyBoot(d); } while (refreshAgain);
+      syncTypingChannels();
+      await syncDecrypt();
+    } catch (e) {
+      if (/ログインが必要|2段階認証が必要|JWT/i.test(e.message)) { const i = P.findIndex(q => q.user === ME); if (i >= 0) logout(i, 'ログインの有効期限が切れました。もう一度ログインしてください'); }
+    } finally { refreshing = null; }
+  })();
+  return refreshing;
+}
+const refreshSoon = () => { clearTimeout(refreshTimer); refreshTimer = setTimeout(refreshNow, 250); };
+function startRealtime() {
+  stopRealtime();
+  rtChan = sb.channel('db-changes');
+  for (const table of ['messages', 'rooms', 'room_members', 'room_keys', 'friends', 'profiles']) rtChan.on('postgres_changes', { event: '*', schema: 'public', table }, refreshSoon);
+  rtChan.subscribe();
+  pollTimer = setInterval(refreshSoon, 20000); // 知らせを取りこぼしたとき・追放されたときのため
+}
+function stopRealtime() {
+  if (!sb) return;
+  if (rtChan) { sb.removeChannel(rtChan); rtChan = null; }
+  clearInterval(pollTimer);
+  for (const ch of typingChans.values()) sb.removeChannel(ch);
+  typingChans.clear();
+}
+// 入力中の表示：データベースを通さず、同じトークのメンバーにだけ短い合図を送る
+function syncTypingChannels() {
+  const mine = new Set(S.rooms.map(r => r.id));
+  for (const [rid, ch] of typingChans) if (!mine.has(rid)) { sb.removeChannel(ch); typingChans.delete(rid); }
+  for (const rid of mine) {
+    if (typingChans.has(rid)) continue;
+    const ch = sb.channel('typing:' + rid, { config: { broadcast: { self: false } } });
+    ch.on('broadcast', { event: 'typing' }, msg => {
+      const pl = msg && msg.payload; if (!pl || pl.user === ME || !S.users[pl.user]) return;
+      clearTimeout(typeTimers[pl.user]);
+      S.typing[pl.user] = pl.on ? rid : null;
+      if (pl.on) typeTimers[pl.user] = setTimeout(() => { S.typing[pl.user] = null; render(); }, 4000);
+      render();
+    });
+    ch.subscribe();
+    typingChans.set(rid, ch);
+  }
+}
+function sendTyping(rid, on) {
+  const ch = typingChans.get(rid); if (!ch) return;
+  lastTypingSent = on ? Date.now() : 0;
+  try { const r = ch.send({ type: 'broadcast', event: 'typing', payload: { user: ME, on } }); if (r && r.catch) r.catch(() => {}); } catch (e) { /* 入力中の表示は失敗しても問題ない */ }
+}
+// 5秒の猶予が終わったメッセージを届ける
+async function deliver(m) {
+  if (m.sending) return;
+  m.sending = true;
+  if (!SERVER) { m.pending = false; m.ts = Date.now(); m.sending = false; stickRoom(m.room); return render(); }
+  const r = room(m.room), se = SESS[m.sender];
+  const send = () => rpc('send_message', { id: m.id, room: m.room, ep: m.ep, enc: m.enc, no_reply: m.noReply, reply_to: m.replyTo });
+  try {
+    let ts;
+    try { ts = await send(); }
+    catch (e) {
+      if (!/KEY_ROTATE/.test(e.message) || !r || !se) throw e;
+      // 送る直前に鍵が替わった：新しい鍵で暗号化し直して送る
+      await refreshNow();
+      const r2 = room(m.room), key = r2 && await sendKey(r2, m.sender), text = (se.dec.get(m.id) || {}).text;
+      if (!key || text == null) throw e;
+      m.ep = curEp(r2); m.enc = await seal(key, text, aad(r2.id, m.id));
+      ts = await send();
+    }
+    m.pending = false; m.ts = ts; stickRoom(m.room); refreshSoon(); notifyPush(m.id);
+  } catch (e) {
+    S.msgs = S.msgs.filter(x => x !== m);
+    const i = P.findIndex(q => q.user === m.sender);
+    if (i >= 0) {
+      toast(i, '送信できませんでした：' + errText(e));
+      const inp = $('in' + i);
+      if (!inp.value) { inp.value = ((se && se.dec.get(m.id)) || {}).text || ''; updateSend(i); }
+    }
+  } finally { m.sending = false; render(); }
+}
+
+
+/* ---------- 通知（アプリを閉じていても届く：Web Push）----------
+   この端末の宛先をサーバーに登録しておき、メッセージを送ったらサーバー（notify）がほかのメンバーへ通知を送る。
+   メッセージ本文は暗号化されているので、通知には「誰から」「どのトーク」だけを出す。 */
+const unb64u = t => { t = String(t).replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; return unb64(t); };
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+async function swReg() {
+  if (!('serviceWorker' in navigator)) return null;
+  try { return await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 3000))]); } catch (e) { return null; }
+}
+async function pushState() {
+  if (!PUSH) return { msg: '通知は、管理者がサーバーの通知設定をすると使えるようになります。' };
+  if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) {
+    return { msg: isIOS() && !standalone() ? 'iPhone・iPadでは、ホーム画面に追加したアプリから設定できます（iOS 16.4以降）。' : 'このブラウザは通知に対応していません。' };
+  }
+  if (Notification.permission === 'denied') return { msg: '通知がブロックされています。端末やブラウザの設定で、このアプリの通知を許可してください。' };
+  const reg = await swReg();
+  if (!reg) return { msg: 'ホーム画面に追加した（インストールした）アプリから設定してください。' };
+  const sub = await reg.pushManager.getSubscription();
+  return { can: true, on: !!sub && Notification.permission === 'granted' };
+}
+async function renderPushBox(i) {
+  const box = $('pushbox' + i); if (!box) return;
+  const st = await pushState();
+  if (!$('pushbox' + i)) return;
+  box.innerHTML = !st.can ? `<p class="hint">${esc(st.msg)}</p>`
+    : st.on ? '<p class="hint">この端末で通知を受け取っています。アプリを閉じていても、新しいメッセージが届くとお知らせします（本文は表示されません）。</p><div class="btnrow"><button type="button" data-do="pushoff">この端末の通知をオフにする</button></div>'
+    : '<p class="hint">オンにすると、アプリを閉じていても新しいメッセージをお知らせします。通知には送った人とトーク名だけが表示され、本文は表示されません。</p><div class="btnrow"><button type="button" class="primary" data-do="pushon">この端末で通知を受け取る</button></div>';
+}
+const sameKey = sub => {
+  const k = sub.options && sub.options.applicationServerKey; if (!k) return true;
+  const a = new Uint8Array(k), b = unb64u(CFG.vapidPublicKey);
+  return a.length === b.length && a.every((x, n) => x === b[n]);
+};
+async function savePushSub(sub) {
+  const j = sub.toJSON();
+  await rpc('save_push', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+}
+async function enablePush(i) {
+  let perm = 'denied';
+  try { perm = await Notification.requestPermission(); } catch (e) { /* 古いブラウザ */ }
+  if (perm !== 'granted') { toast(i, '通知が許可されませんでした'); return renderPushBox(i); }
+  try {
+    const reg = await swReg(); if (!reg) throw new Error('アプリの準備ができていません');
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && !sameKey(sub)) { await sub.unsubscribe(); sub = null; } // 通知用の鍵が変わっていたら登録し直す
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(CFG.vapidPublicKey) });
+    await savePushSub(sub);
+    toast(i, 'この端末で通知を受け取ります');
+  } catch (e) { toast(i, '通知をオンにできませんでした：' + errText(e)); }
+  renderPushBox(i);
+}
+async function disablePush(i) {
+  try {
+    const reg = await swReg(), sub = reg && await reg.pushManager.getSubscription();
+    if (sub) { await rpc('delete_push', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); }
+    toast(i, 'この端末の通知をオフにしました');
+  } catch (e) { toast(i, errText(e)); }
+  renderPushBox(i);
+}
+// ログインしたら、この端末の宛先を今のアカウントに結び付け直す（通知を許可済みのときだけ）
+async function syncPush() {
+  if (!PUSH || !('Notification' in window) || Notification.permission !== 'granted') return;
+  try { const reg = await swReg(), sub = reg && await reg.pushManager.getSubscription(); if (sub && sameKey(sub)) await savePushSub(sub); } catch (e) { /* 通知の再登録に失敗しても使える */ }
+}
+// 自分でログアウトしたら、この端末にはもう通知しない（自動ログアウトのときは通知を続ける）
+async function unbindPush() {
+  if (!PUSH) return;
+  try { const reg = await swReg(), sub = reg && await reg.pushManager.getSubscription(); if (sub) { await rpc('delete_push', { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); } } catch (e) { /* 何もしない */ }
+}
+function notifyPush(id) {
+  if (!PUSH) return;
+  try { const r = sb.functions.invoke('notify', { body: { id }, headers: { apikey: CFG_KEY } }); if (r && r.catch) r.catch(() => {}); } catch (e) { /* 通知が送れなくてもメッセージは届いている */ }
+}
+// 通知をタップして開いたとき、そのトークを開く
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
+  const d = e.data || {};
+  if (d.type === 'open-room' && d.room && P && P[0] && P[0].user && room(d.room)) openRoom(0, d.room);
+});
+
+/* ---------- 画面の骨組み（入力欄は再描画しないのでフォーカスが保たれる） ---------- */
+const phones = $('phones');
+phones.innerHTML = [0, 1].map(i => `<section class="phone${i === 0 ? ' on' : ''}" id="ph${i}" data-i="${i}" aria-label="スマホ${i + 1}">
+  <div class="who" id="who${i}"></div>
+  <div class="screen">
+    <div class="view login" id="login${i}" hidden>
+      <div class="lgwrap">
+        <div class="lglogo">${ic('lock')}</div>
+        <h2>ログイン</h2>
+        <p class="lgsub">メッセージは端末で暗号化され、トークのメンバーの端末でだけ読めます。</p>
+        <p class="lgsub mode">${SERVER ? 'アカウントはサーバーに保存され、どの端末からでもログインできます。' : 'サーバー未設定のため、この端末の中だけで動く試用モードです。データはこの端末のブラウザに保存されます。'}</p>
+        <form class="lform" data-i="${i}">
+          <label class="fld">ID<input type="text" name="uid" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
+          <label class="fld">パスワード<span class="pwrow"><input type="password" name="pw" autocomplete="current-password" required><button type="button" class="mini" data-pwshow="1" aria-pressed="false">表示</button></span></label>
+          <p class="err" id="lerr${i}" role="alert"></p>
+          <div class="btnrow"><button type="submit" class="primary" id="lbtn${i}">ログイン</button></div>
+          <div class="btnrow"><button type="button" data-do="toreg">はじめての方は新規登録</button></div>
+        </form>
+        <form class="rgform" data-i="${i}" hidden>
+          <h3 style="text-align:center;margin:4px 0">新規登録</h3>
+          <label class="fld">ID（半角英小文字・数字・「_」「.」「-」の3〜20文字。友だち追加に使います）<input type="text" name="handle" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" required></label>
+          <label class="fld">表示名（20文字まで）<input type="text" name="name" maxlength="20" required></label>
+          <label class="fld">パスワード<input type="password" name="n1" autocomplete="new-password" required></label>
+          <div class="meter"><i id="rgm${i}"></i></div><p class="hint" id="rgmt${i}">10文字以上で、英小文字・英大文字・数字・記号のうち3種類以上</p>
+          <label class="fld">パスワード（確認）<input type="password" name="n2" autocomplete="new-password" required></label>
+          <p class="hint">パスワードを忘れると、暗号化されたトークは誰にも元に戻せません（運営者も戻せません）。</p>
+          <p class="err" id="rgerr${i}" role="alert"></p>
+          <div class="btnrow"><button type="button" data-do="tologin">戻る</button><button type="submit" class="primary" id="rgbtn${i}">登録する</button></div>
+        </form>
+        <form class="tform" data-i="${i}" hidden>
+          <p class="lgsub">2段階認証：認証アプリに表示されている6桁の確認コードを入力してください。</p>
+          <label class="fld">確認コード<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+          <p class="err" id="terr${i}" role="alert"></p>
+          <div class="btnrow"><button type="button" data-do="cancel2fa">戻る</button><button type="submit" class="primary">確認</button></div>
+          ${SERVER ? '' : '<button type="button" class="linkbtn" data-democode="1">試用モード：認証アプリの代わりに、今の確認コードを表示する</button>'}
+        </form>
+        <div class="demo" id="demo${i}" hidden></div>
+      </div>
+    </div>
+    <div class="view" id="home${i}" hidden>
+      <div class="bar"><h2>ホーム</h2>
+        <button class="ic" type="button" data-addfriend="1" aria-label="友だち追加"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a7 7 0 0 1 12-5"/><path d="M19 14v6M16 17h6"/></svg></button>
+        <button class="ic" type="button" data-settings="1" aria-label="設定">${ic('gear')}</button></div>
+      <div class="homebody" id="homebody${i}"></div>
+    </div>
+    <div class="view" id="notice${i}" hidden>
+      <div class="bar"><h2 style="padding-left:6px">お知らせ<small id="ncount${i}"></small></h2>
+        <button class="ic" type="button" data-settings="1" aria-label="設定">${ic('gear')}</button></div>
+      <div class="homebody" id="noticebody${i}"></div>
+    </div>
+    <div class="view" id="list${i}">
+      <div class="bar"><h2 style="padding-left:6px">トーク<small id="mename${i}"></small></h2>
+        <button class="ic" type="button" data-new="1" aria-label="グループ・掲示板・トークを作成">${ic('plus')}</button>
+        <button class="ic" type="button" data-settings="1" aria-label="設定">${ic('gear')}</button></div>
+      <div class="rows" id="rows${i}"></div>
+    </div>
+    <div class="view" id="talk${i}" hidden>
+      <div class="bar">
+        <button class="ic back" type="button" data-back="1" aria-label="トーク一覧に戻る">‹</button>
+        <span id="rav${i}"></span><h2 id="title${i}"></h2>
+        <button class="ic" type="button" data-info="1" aria-label="メンバー・トーク情報">${ic('people')}</button>
+        <button class="ic" type="button" data-settings="1" aria-label="設定">${ic('gear')}</button>
+      </div>
+      <div class="pins" id="pins${i}" aria-label="ピン留めされた約束"></div>
+      <div class="log" id="log${i}" aria-live="polite"></div>
+      <div class="typing" id="typing${i}"></div>
+      <div class="strip readbar" id="readbar${i}" hidden></div>
+      <div class="strip lock" id="lock${i}" hidden></div>
+      <div class="strip" id="replybar${i}"></div>
+      <div class="strip" id="editbar${i}" hidden><span style="flex:1">メッセージを編集中</span><button type="button" class="plain" data-cancel="1">キャンセル</button></div>
+      <form class="comp" id="comp${i}" data-i="${i}">
+        <button type="button" class="nr" id="nr${i}" aria-pressed="false" title="相手に返信がいらないことを伝えます">返信<br>不要</button>
+        <input id="in${i}" autocomplete="off" placeholder="メッセージを入力" aria-label="メッセージ">
+        <button type="submit" class="send" id="send${i}" disabled>送信</button>
+      </form>
+    </div>
+    <nav class="nav" id="nav${i}" aria-label="メインメニュー">
+      <button type="button" data-tabto="home">${ic('home')}<span>ホーム</span><i id="hb${i}"></i></button>
+      <button type="button" data-tabto="talk">${ic('chat')}<span>トーク</span><i id="tb${i}"></i></button>
+      <button type="button" data-tabto="notice">${ic('bell')}<span>お知らせ</span><i id="nb${i}"></i></button>
+    </nav>
+    <div class="sheet" id="sheet${i}" hidden><div class="card" id="card${i}"></div></div>
+    <div class="toast" id="toast${i}" role="status"></div>
+  </div></section>`).join('');
+
+/* ---------- 描画 ---------- */
+function preview(m, u, r) {
+  if (!m) return 'メッセージはまだありません';
+  if (S.per[u].deleted.has(m.id)) return '削除しました';
+  if (m.type === 'system') return m.text;
+  if (m.pending) return '送信待ち：' + tx(m, u);
+  if (m.unsent) return unsentLabel(m, u, r);
+  const who = r.type === 'dm' ? '' : (m.sender === u ? 'あなた' : uname(m.sender)) + '：';
+  return who + (m.noReply ? '［返信不要］' : '') + tx(m, u);
+}
+const typingText = (r, ts) => r.type === 'dm' ? '相手が入力中・・・' : names(ts) + 'が入力中・・・';
+
+function renderList(i) {
+  const u = P[i].user;
+  $('mename' + i).textContent = uname(u) + 'としてログイン中';
+  const per = S.per[u];
+  const rs = S.rooms.filter(r => r.members.includes(u)).map(r => { const ms = roomMsgs(r.id, u); return { r, last: ms[ms.length - 1] }; })
+    .filter(({ r, last }) => {
+      const h = per.hidden.get(r.id);
+      if (h !== undefined) { if (last && last.ts > h) per.hidden.delete(r.id); else return false; } // 新着があれば非表示を解除
+      return !(per.cleared.has(r.id) && !last); // 削除後にメッセージがなければ一覧に出さない
+    })
+    .sort((a, b) => {
+      const pa = per.rpins.get(a.r.id) || 0, pb = per.rpins.get(b.r.id) || 0;
+      if (pa || pb) return (pb ? 1 : 0) - (pa ? 1 : 0) || pa - pb;
+      return (b.last ? b.last.ts : 0) - (a.last ? a.last.ts : 0);
+    });
+  let shownPin = false, shownRest = false;
+  $('rows' + i).innerHTML = (rs.map(({ r, last }) => {
+    const n = unreadIn(r.id, u).length, ts = typersIn(r.id, u);
+    const kind = r.type === 'group' ? `グループ・${r.members.length}人` : r.type === 'board' ? `掲示板・${r.members.length}人` : '';
+    const pinned = per.rpins.has(r.id);
+    const head = pinned && !shownPin ? (shownPin = true, '<div class="sec pinsec">' + ic('pin') + 'ピン留め中</div>')
+      : !pinned && shownPin && !shownRest ? (shownRest = true, '<div class="sec">すべてのトーク</div>') : '';
+    return `${head}<button class="row${pinned ? ' pinned' : ''}" type="button" data-open="${esc(r.id)}" data-rm="${esc(r.id)}" aria-label="${pinned ? 'ピン留め中：' : ''}${esc(roomName(r, u))}">${roomAv(r, u)}
+      <span class="t"><b>${pinned ? `<span class="pinic">${ic('pin')}</span>` : ''}${esc(roomName(r, u))}${kind ? `<small>${kind}</small>` : ''}</b><span class="pv">${esc(ts.length ? typingText(r, ts) : preview(last, u, r))}</span></span>
+      <span class="r">${last ? hm(last.ts) : ''}${n ? `<br><span class="badge">${n}</span>` : ''}</span></button>`;
+  }).join('') || '<p class="note" style="padding:16px">トークはまだありません。＋から作成できます。</p>') + (per.hidden.size ? `<p class="note" style="padding:12px 16px">非表示のトークが${per.hidden.size}件あります（設定から再表示できます）</p>` : '');
+}
+
+function quoteParts(u, id) {
+  const o = msgOf(id);
+  const who = !o ? '' : o.sender === u ? 'あなた' : uname(o.sender);
+  const text = !o ? 'メッセージが見つかりません' : S.per[u].deleted.has(o.id) ? '削除したメッセージ' : o.unsent ? '送信取り消しされたメッセージ' : tx(o, u);
+  return { who, text, ok: !!o && !S.per[u].deleted.has(o.id) && !o.unsent };
+}
+function quoteHtml(u, id) {
+  const q = quoteParts(u, id);
+  return `<button type="button" class="quote" ${q.ok ? `data-goto="${id}"` : 'disabled'} aria-label="リプライ元を表示"><b>${esc(q.who)}</b><span>${esc(q.text)}</span></button>`;
+}
+const secLeft = m => Math.max(0, Math.ceil((m.until - Date.now()) / 1000));
+
+function renderLog(i, r) {
+  const u = P[i].user, log = $('log' + i);
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  let prev = null, html = `<div class="e2e"><span class="pill">${ic('lock')} メッセージは端末間で暗号化されています</span></div>`;
+  for (const m of roomMsgs(r.id, u)) {
+    const k = dayKey(m.ts);
+    if (k !== prev) { html += `<div class="date"><span class="pill">${dayLabel(m.ts)}</span></div>`; prev = k; }
+    if (m.type === 'system') { html += `<div class="ghost"><button type="button" class="pill sys" data-m="${m.id}">${esc(m.text)}</button></div>`; continue; }
+    if (S.per[u].deleted.has(m.id)) { html += `<div class="ghost"><span class="pill">削除しました</span></div>`; continue; }
+    if (m.unsent) { html += `<div class="ghost"><button type="button" class="pill" data-m="${m.id}">${esc(unsentLabel(m, u, r))}</button></div>`; continue; }
+    const mine = m.sender === u, rl = readLabel(m, r);
+    const meta = m.pending ? `送信まで<br><span data-cd="${m.id}">${secLeft(m)}</span>秒` : mine ? `${rl ? rl + '<br>' : ''}${hm(m.ts)}` : hm(m.ts);
+    const subs = [
+      m.noReply ? '<span class="tag">返信不要</span>' : '',
+      m.edited ? `<button type="button" class="edited" data-hist="${m.id}">編集済み</button>` : '',
+      m.pending ? `<button type="button" class="undo" data-undo="${m.id}">送信をやめる</button>` : ''
+    ].join('');
+    html += `<div class="m ${mine ? 'mine' : 'theirs'}">${mine ? '' : avHtml(m.sender, 'av', true)}
+      <div class="col">${mine ? '' : `<div class="name">${esc(uname(m.sender))}</div>`}
+        ${m.replyTo ? quoteHtml(u, m.replyTo) : ''}
+        <button type="button" class="bub${m.pending ? ' pend' : ''}" data-m="${m.id}" id="b${i}-${m.id}">${esc(tx(m, u))}</button>
+        ${subs ? `<div class="subs">${subs}</div>` : ''}</div>
+      <div class="meta">${meta}</div></div>`;
+  }
+  log.innerHTML = html;
+  if (atBottom || log.dataset.stick) { log.scrollTop = log.scrollHeight; delete log.dataset.stick; }
+}
+
+function renderTalk(i, r) {
+  const p = P[i], u = p.user, per = S.per[u], ts = typersIn(r.id, u);
+  $('rav' + i).innerHTML = r.type === 'dm' ? avHtml(partner(r, u), 'av sm', true) : roomAv(r, u, 'av sm');
+  const sub = ts.length ? (r.type === 'dm' ? '入力中・・・' : names(ts) + 'が入力中・・・')
+    : r.type === 'group' ? `グループ・メンバー${r.members.length}人` : r.type === 'board' ? `掲示板・メンバー${r.members.length}人`
+    : !per.autoRead ? '既読を自動で付けない設定' : bdayToday(partner(r, u)) ? '今日が誕生日です' : S.users[partner(r, u)].bio;
+  $('title' + i).innerHTML = `${esc(roomName(r, u))}<small>${esc(sub)}</small>`;
+  $('pins' + i).innerHTML = pinsFor(r.id, u).map(({ m, p: pn }) =>
+    `<div class="pin"><button type="button" data-goto="${m.id}">${ic('pin')}<span class="t"><b>${pinDay(pn.at)} ${hm(pn.at)}${pn.place ? '・' + esc(pn.place) : ''}</b><span>${esc(tx(m, u))}</span></span></button>
+     <button type="button" class="x" data-unpin="${m.id}" aria-label="ピン留めを外す">×</button></div>`).join('');
+  renderLog(i, r);
+  $('typing' + i).innerHTML = ts.length ? `<span class="pill">${esc(typingText(r, ts))}<span class="dots"><i></i><i></i><i></i></span></span>` : '';
+  const rb = $('readbar' + i), n = unreadIn(r.id, u).length;
+  rb.hidden = per.autoRead || n === 0;
+  rb.innerHTML = rb.hidden ? '' : `<span style="flex:1">未読 ${n}件（まだ既読を付けていません）</span><button type="button" class="act" data-readnow="1">既読を付ける</button>`;
+  const post = canPost(r, u);
+  $('lock' + i).hidden = post;
+  $('lock' + i).innerHTML = post ? '' : `${ic('lock')}<span>この掲示板で発言できるのは ${esc(names(r.speakers))} です</span>`;
+  $('comp' + i).hidden = !post;
+  const q = post && p.replying && quoteParts(u, p.replying);
+  $('replybar' + i).innerHTML = q ? `<span class="rq"><b>${q.who === 'あなた' ? '自分のメッセージにリプライ' : esc(q.who) + 'へのリプライ'}</b><span>${esc(q.text)}</span></span><button type="button" class="x" data-unreply="1" aria-label="リプライをやめる">×</button>` : '';
+  $('editbar' + i).hidden = !post || !p.editing;
+}
+
+function render() {
+  markRead();
+  P.forEach((p, i) => {
+    const tabBtn = document.querySelector(`[data-tab="${i}"]`);
+    if (!p.user) {
+      ['home', 'notice', 'list', 'talk', 'nav'].forEach(k => { $(k + i).hidden = true; });
+      $('login' + i).hidden = false;
+      $('who' + i).textContent = 'ログアウト中';
+      tabBtn.textContent = `画面${i + 1}（未ログイン）`;
+      renderDemo(i);
+      return;
+    }
+    $('login' + i).hidden = true;
+    $('who' + i).innerHTML = `${ic('lock')} ${esc(uname(p.user))}でログイン中`;
+    tabBtn.textContent = uname(p.user) + 'の画面';
+    if (p.room && !(room(p.room) && room(p.room).members.includes(p.user))) { p.room = null; resetComposer(i); }
+    const r = p.room && room(p.room);
+    const home = !r && p.tab === 'home', notice = !r && p.tab === 'notice';
+    $('home' + i).hidden = !home; $('notice' + i).hidden = !notice; $('list' + i).hidden = !!r || home || notice; $('talk' + i).hidden = !r; $('nav' + i).hidden = !!r;
+    document.querySelectorAll(`#nav${i} [data-tabto]`).forEach(b => b.toggleAttribute('aria-current', b.dataset.tabto === (r ? 'talk' : p.tab)));
+    document.querySelectorAll(`#nav${i} [aria-current]`).forEach(b => b.setAttribute('aria-current', 'page'));
+    const unread = S.rooms.filter(x => x.members.includes(p.user)).reduce((n, x) => n + unreadIn(x.id, p.user).length, 0);
+    $('hb' + i).textContent = ''; $('tb' + i).textContent = unread || '';
+    if (r) renderTalk(i, r); else if (home) renderHome(i); else if (notice) renderNotice(i); else renderList(i);
+    $('nb' + i).textContent = noticeBadge(p.user) || '';
+  });
+  saveSoon();
+}
+// 試用モードのログイン画面：アカウントがなければサンプル作成ボタン、サンプルがあればIDとパスワードの表
+function renderDemo(i) {
+  const box = $('demo' + i);
+  if (SERVER) { box.hidden = true; return; }
+  if (!IDS.length) {
+    box.hidden = false;
+    box.innerHTML = '<p>まだアカウントがありません。新規登録するか、サンプルの4人と会話を作って試せます。</p><div class="btnrow"><button type="button" data-do="samples">サンプルの4人で試す</button></div>';
+  } else if (S.samples && IDS.some(u => DEMO_PW[u])) {
+    if (box.dataset.k === 'table') return;
+    box.hidden = false; box.dataset.k = 'table';
+    box.innerHTML = '<p>試用モードのサンプルアカウント</p><table>' + IDS.filter(u => DEMO_PW[u]).map(u => `<tr><td>${esc(uname(u))}${S.users[u].totp ? '<br><small>2段階認証あり</small>' : ''}</td><td><code>${esc(S.users[u].uid)}</code><br><code>${esc(DEMO_PW[u])}</code></td><td><button type="button" class="mini" data-fill="${u}">入力</button></td></tr>`).join('') + '</table>';
+    return;
+  } else box.hidden = true;
+  box.dataset.k = '';
+}
+
+/* ---------- シート ---------- */
+function closeSheet(i) {
+  stopCamera(i); P[i].sheet = null; $('sheet' + i).hidden = true;
+  if (SERVER && P[i].newFactor) { sb.auth.mfa.unenroll({ factorId: P[i].newFactor }).catch(() => {}); P[i].newFactor = null; } // 途中でやめた2段階認証の登録を消す
+}
+function showSheet(i, html) { $('card' + i).innerHTML = html; $('sheet' + i).hidden = false; $('card' + i).querySelector('textarea,button:not(:disabled)')?.focus({ preventScroll: true }); }
+function toast(i, t) { const el = $('toast' + i); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 1700); }
+const closeBtn = `<div class="btnrow"><button type="button" data-do="close">閉じる</button></div>`;
+
+/* メッセージのメニュー：タイルを横に並べ、増えたら折り返す */
+function openMenu(i, id) {
+  const p = P[i], u = p.user, m = msgOf(id);
+  if (!m || m.pending) return;
+  const r = room(m.room);
+  p.sheet = id;
+  const tile = (act, label, icon, o = {}) => `<button type="button" class="tile${o.danger ? ' danger' : ''}" data-act="${act}"${o.off ? ' disabled' : ''}>${ic(icon)}<span>${label}</span></button>`;
+  const T = [], notes = [];
+  if (m.type === 'system') {
+    T.push(tile('copy', 'コピー', 'copy'), tile('part', '部分コピー', 'part'), tile('none', '削除', 'del', { off: true }));
+    notes.push('システムメッセージは削除できません');
+  } else if (m.unsent) {
+    T.push(tile('askdel', '削除', 'del', { danger: true }));
+  } else {
+    const post = canPost(r, u);
+    T.push(tile('reply', 'リプライ', 'reply', { off: !post }), tile('copy', 'コピー', 'copy'), tile('part', '部分コピー', 'part'));
+    if (!post) notes.push('この掲示板では発言できないため、リプライできません');
+    if (m.sender === u) {
+      const rest = EDIT_LIMIT - (Date.now() - m.ts);
+      T.push(tile('edit', '編集', 'edit', { off: rest <= 0 || !post }));
+      notes.push(rest > 0 ? `編集はあと${Math.max(1, Math.ceil(rest / MIN))}分できます` : '送信から30分を過ぎたため編集できません');
+      T.push(tile('askunsend', '送信取消', 'unsend', { danger: true }));
+    }
+    if (m.edited) T.push(tile('hist', '編集履歴', 'hist'));
+    T.push(tile('askdel', '削除', 'del', { danger: true }));
+  }
+  const head = m.unsent ? '取り消されたメッセージ' : tx(m, u);
+  showSheet(i, `<div class="mhead"><p>${esc(head)}</p><button type="button" class="x" data-act="close" aria-label="閉じる">×</button></div>
+    <div class="acts">${T.join('')}</div>${notes.length ? `<p class="notes">${notes.map(esc).join('<br>')}</p>` : ''}`);
+}
+const confirmSheet = (i, text, act, label) => showSheet(i, `<p style="font-size:14px;color:var(--ink)">${text}</p><div class="btnrow"><button type="button" data-act="close">キャンセル</button><button type="button" class="danger" data-act="${act}">${label}</button></div>`);
+function openPartCopy(i, text) {
+  showSheet(i, `<h3>部分コピー</h3><p>コピーしたい部分をドラッグ（スマホは長押しして範囲を調整）で選択し、「選択部分をコピー」を押してください。</p>
+    <textarea class="sel" id="sel${i}" readonly rows="${Math.min(8, Math.max(3, Math.ceil(text.length / 18)))}">${esc(text)}</textarea>
+    <div class="btnrow"><button type="button" data-act="close">閉じる</button><button type="button" data-act="selall">すべて選択</button><button type="button" class="primary" data-act="copysel">選択部分をコピー</button></div>`);
+  $('sel' + i).focus();
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {
+    try {
+      const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0;top:0';
+      document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok;
+    } catch (e2) { return false; }
+  }
+}
+function openHistory(i, id) {
+  const m = msgOf(id), u = P[i].user; if (!m) return;
+  const items = m.history.map((h, k) => `<li><small>${k === 0 ? '元の文面' : '編集 ' + k}・${dayLabel(h.ts)} ${hm(h.ts)}</small><div>${esc(hx(m, u, k))}</div></li>`).join('')
+    + `<li class="now"><small>現在の文面・${dayLabel(m.editedAt)} ${hm(m.editedAt)}に編集</small><div>${esc(tx(m, u))}</div></li>`;
+  showSheet(i, `<h3>編集履歴</h3><p>トークのメンバー全員が見られます。</p><ol class="hist">${items}</ol>${closeBtn}`);
+}
+function openSettings(i) {
+  const u = P[i].user, s = S.per[u];
+  if (SERVER) setTimeout(() => renderPushBox(i), 0);
+  showSheet(i, `<h3>${esc(uname(u))}の設定</h3>
+    <label class="sw"><span>既読を自動で付ける<small>オフにすると、トークを開いても既読が付きません。「既読を付ける」を押したときだけ付きます。</small></span><input type="checkbox" data-set="autoRead"${s.autoRead ? ' checked' : ''}></label>
+    <label class="sw"><span>約束を自動でピン留めする<small>日時を含むメッセージを、トーク上部に予定として表示します。過ぎた予定は自動で消えます。</small></span><input type="checkbox" data-set="autoPin"${s.autoPin ? ' checked' : ''}></label>
+    ${s.pinHidden.size ? `<div class="btnrow"><button type="button" data-do="restorepins">外したピンを戻す（${s.pinHidden.size}件）</button></div>` : ''}
+    ${s.hidden.size ? `<h4>非表示のトーク</h4><ul class="hidelist">${[...s.hidden.keys()].map(rid => room(rid)).filter(Boolean).map(r => `<li>${roomAv(r, u, 'av sm')}<span>${esc(roomName(r, u))}</span><button type="button" class="mini" data-unhide="${esc(r.id)}">再表示</button></li>`).join('')}</ul>` : ''}
+    ${SERVER ? `<h4>通知</h4><div id="pushbox${i}"><p class="hint">確認しています…</p></div>` : ''}
+    <h4>セキュリティ</h4>
+    <p class="hint">2段階認証：${S.users[u].totp ? 'オン' : 'オフ'}。10分間操作がないと自動でログアウトします。</p>
+    <div class="btnrow"><button type="button" data-do="2fa">2段階認証を${S.users[u].totp ? 'オフにする' : '設定する'}</button><button type="button" data-do="chpw">パスワードを変更</button></div>
+    <div class="btnrow"><button type="button" class="danger" data-do="logout">ログアウト</button></div>${closeBtn}`);
+}
+
+/* プロフィール：自分なら編集、他人なら表示＋トーク開始 */
+function openProfile(i, who) {
+  const u = P[i].user;
+  if (who === u) return openMyProfile(i);
+  const p = S.users[who];
+  const fr = isFriend(u, who);
+  showSheet(i, `<div class="pbig">${avHtml(who)}<h3>${esc(p.name)}</h3><p>${esc(p.bio || 'ひとことは未設定です')}</p><p>ID：${esc(p.uid)}</p>${bdayText(who, true) ? `<p>誕生日：${bdayText(who, true)}${daysToBday(who) === 0 ? '（今日）' : ''}</p>` : ''}</div>
+    <div class="btnrow">${fr ? `<button type="button" data-unfriend="${who}">友だちから削除</button>` : `<button type="button" data-addfr="${who}">友だち追加</button>`}<button type="button" class="primary" data-dm="${who}">トーク</button></div>${closeBtn}`);
+}
+function openMyProfile(i) {
+  const u = P[i].user, p = S.users[u];
+  P[i].draftImg = undefined;
+  showSheet(i, `<form class="pform" data-i="${i}"><h3>プロフィール</h3>
+    <div class="pbig" id="pv${i}">${avHtml(u)}</div>
+    <label class="fld">名前（20文字まで）<input type="text" name="name" maxlength="20" value="${esc(p.name)}" required></label>
+    <label class="fld">ひとこと（40文字まで）<input type="text" name="bio" maxlength="40" value="${esc(p.bio)}"></label>
+    <label class="fld">誕生日（空欄にすると未設定）<input type="date" name="bday" value="${esc(p.bday || '')}" max="${todayStr()}"></label>
+    <label class="sw"><span>誕生日をほかの人に表示する<small>オフにすると、プロフィールや誕生日のお知らせに表示されません。</small></span><input type="checkbox" name="bdayShow"${p.bdayShow ? ' checked' : ''}></label>
+    <label class="sw"><span>生まれた年も表示する<small>オフのときは月日だけを表示します。</small></span><input type="checkbox" name="bdayYear"${p.bdayYear ? ' checked' : ''}></label>
+    <div class="fld">アイコンの色<div class="colors">${COLORS.map(c => `<label class="cl"><input type="radio" name="color" value="${c}"${c === p.color ? ' checked' : ''} aria-label="色 ${c}"><span style="background:${c}"></span></label>`).join('')}</div></div>
+    <div class="fld">アイコン画像<div class="imgrow"><label class="filebtn">画像を選ぶ<input type="file" accept="image/*" data-img="1"></label><button type="button" data-do="rmimg">画像を外す</button></div></div>
+    <p class="err" id="perr${i}"></p>
+    <div class="btnrow"><button type="button" data-do="close">キャンセル</button><button type="submit" class="primary">保存</button></div></form>`);
+}
+function previewProfile(i) {
+  const f = $('card' + i).querySelector('.pform'); if (!f) return;
+  const u = P[i].user, img = P[i].draftImg === undefined ? S.users[u].img : P[i].draftImg;
+  const color = f.elements.color.value, name = f.elements.name.value.trim() || '?';
+  const st = img ? `background-color:${color};background-image:url(${img})` : `background:${color}`;
+  $('pv' + i).innerHTML = `<span class="av" style="${st}">${img ? '' : esc(name.slice(0, 1))}</span>`;
+}
+function loadImg(file, cb) {
+  const fr = new FileReader();
+  fr.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement('canvas'), s = 160; c.width = c.height = s;
+      const k = Math.max(s / im.width, s / im.height), w = im.width * k, h = im.height * k;
+      c.getContext('2d').drawImage(im, (s - w) / 2, (s - h) / 2, w, h);
+      cb(c.toDataURL('image/jpeg', 0.85));
+    };
+    im.onerror = () => cb(null);
+    im.src = fr.result;
+  };
+  fr.onerror = () => cb(null);
+  fr.readAsDataURL(file);
+}
+
+/* 新規作成：1対1トーク／グループ／掲示板 */
+function openCreate(i) {
+  const u = P[i].user, others = IDS.filter(x => x !== u && isFriend(u, x));
+  if (!others.length) return showSheet(i, `<h3>新規作成</h3><p>トークやグループを作るには、先にホームの「友だち追加」から友だちを追加してください。</p>${closeBtn}`);
+  const pick = (name, type) => others.map(x => `<label class="chk">${avHtml(x, 'av sm')}<span class="n">${esc(uname(x))}</span><input type="${type}" name="${name}" value="${x}"></label>`).join('');
+  showSheet(i, `<form class="cform" data-i="${i}" data-type="group"><h3>新規作成</h3>
+    <div class="seg" role="radiogroup" aria-label="種類">
+      <label><input type="radio" name="type" value="dm"><span>1対1トーク</span></label>
+      <label><input type="radio" name="type" value="group" checked><span>グループ</span></label>
+      <label><input type="radio" name="type" value="board"><span>掲示板</span></label></div>
+    <p class="nodm only-board">掲示板は、作成したあなたと指定した人だけが発言できるトークです。ほかのメンバーは読むことだけできます。</p>
+    <label class="fld nodm">名前（20文字まで）<input type="text" name="name" maxlength="20" placeholder="例：週末キャンプ"></label>
+    <div class="fld only-dm">相手を選ぶ${pick('to', 'radio')}</div>
+    <div class="fld nodm">メンバー${pick('mem', 'checkbox')}</div>
+    <div class="fld only-board">発言できる人（あなたは常に発言できます。メンバーに選んだ人だけ有効）${pick('spk', 'checkbox')}</div>
+    <p class="err" id="cerr${i}"></p>
+    <div class="btnrow"><button type="button" data-do="close">キャンセル</button><button type="submit" class="primary">作成</button></div></form>`);
+}
+async function createRoom(i, f) {
+  const u = P[i].user, type = f.elements.type.value, err = $('cerr' + i), now = Date.now();
+  const checked = n => [...f.querySelectorAll(`input[name=${n}]:checked`)].map(x => x.value);
+  if (type === 'dm') {
+    const to = checked('to')[0];
+    if (!to) { err.textContent = '相手を選んでください'; return; }
+    return startDm(i, to);
+  }
+  const mems = checked('mem');
+  if (!mems.length) { err.textContent = 'メンバーを1人以上選んでください'; return; }
+  const name = (f.elements.name.value.trim() || (type === 'board' ? '掲示板' : names([u, ...mems]))).slice(0, 20);
+  if (SERVER) {
+    const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+    try {
+      const { keys } = await genRoomKey([u, ...mems]);
+      const rid = await rpc('create_room', { type, name, members: mems, speakers: type === 'board' ? checked('spk') : [], color: COLORS[Math.floor(Math.random() * COLORS.length)], keys });
+      await refreshNow(); closeSheet(i); openRoom(i, rid); toast(i, `「${name}」を作成しました`);
+    } catch (e) { err.textContent = errText(e); } finally { btn.disabled = false; }
+    return;
+  }
+  const r = { id: (type === 'board' ? 'b' : 'g') + (++S.seq), type, name, members: [u, ...mems], owner: u, editors: [], color: COLORS[S.seq % COLORS.length] };
+  SESS[u].roomKeys.set(r.id + '#0', await newRoomKey(r));
+  S.rooms.push(r);
+  S.msgs.push(sysMsg(r.id, `${uname(u)}が${type === 'board' ? '掲示板' : 'グループ'}「${name}」を作成しました`, now));
+  S.msgs.push(sysMsg(r.id, `${names(mems)}が参加しました`, now));
+  if (type === 'board') {
+    r.speakers = [u, ...checked('spk').filter(x => mems.includes(x))];
+    S.msgs.push(sysMsg(r.id, '発言できる人：' + names(r.speakers), now));
+  }
+  closeSheet(i); openRoom(i, r.id); toast(i, `「${name}」を作成しました`);
+}
+async function startDm(i, to) {
+  const u = P[i].user, id = 'dm:' + [u, to].sort().join(':');
+  if (SERVER) {
+    const ex = S.rooms.find(r => r.type === 'dm' && r.members.includes(u) && r.members.includes(to));
+    if (ex) { closeSheet(i); return openRoom(i, ex.id); }
+    if (!usr(to).pub) return toast(i, '相手の情報を読み込めませんでした');
+    try { const { keys } = await genRoomKey([u, to]); const rid = await rpc('open_dm', { other: to, keys }); await refreshNow(); closeSheet(i); openRoom(i, rid); }
+    catch (e) { toast(i, errText(e)); }
+    return;
+  }
+  if (!room(id)) {
+    const r = { id, type: 'dm', members: [u, to].sort() };
+    SESS[u].roomKeys.set(id + '#0', await newRoomKey(r));
+    if (room(id)) return startDm(i, to);
+    S.rooms.push(r);
+    S.msgs.push(sysMsg(id, `${uname(u)}と${uname(to)}がトークを開始しました`, Date.now()));
+  }
+  closeSheet(i); openRoom(i, id);
+}
+
+/* トーク情報：メンバー一覧、掲示板の発言できる人、招待 */
+const kindOf = r => r.type === 'group' ? 'グループ' : r.type === 'board' ? '掲示板' : '1対1トーク';
+const canRename = (r, u) => r.type !== 'dm' && (r.owner === u || (r.editors || []).includes(u));
+function openInfo(i) {
+  const u = P[i].user, r = room(P[i].room); if (!r) return;
+  const isOwner = r.type !== 'dm' && r.owner === u, kind = kindOf(r);
+  const li = r.members.map(x => {
+    let right = '';
+    if (r.owner === x && r.type !== 'dm') right += '<span class="b2">作成者</span>';
+    if (r.type === 'board') {
+      if (isOwner && x !== r.owner) right += `<label><input type="checkbox" data-spk="${x}"${r.speakers.includes(x) ? ' checked' : ''}>発言できる</label>`;
+      else right += r.speakers.includes(x) ? '<span class="b2 on">発言できる</span>' : '<span class="b2">閲覧のみ</span>';
+    }
+    if (r.type !== 'dm' && x !== r.owner) {
+      if (isOwner) right += `<label><input type="checkbox" data-edt="${x}"${r.editors.includes(x) ? ' checked' : ''}>名前を変更できる</label>`;
+      else if (r.editors.includes(x)) right += '<span class="b2 on">名前を変更できる</span>';
+    }
+    if (isOwner && x !== u) right += `<button type="button" class="ban" data-askban="${x}">追放</button>`;
+    return `<li>${avHtml(x, 'av', true)}<span class="n">${esc(uname(x))}${x === u ? '（あなた）' : ''}</span><span class="rt">${right}</span></li>`;
+  }).join('');
+  const outs = IDS.filter(x => !r.members.includes(x) && isFriend(u, x) && !(r.banned || []).includes(x));
+  const banned = isOwner && (r.banned || []).length ? `<h4>追放したメンバー</h4><ul class="hidelist">${r.banned.map(x => `<li>${avHtml(x, 'av sm')}<span>${esc(uname(x))}</span><button type="button" class="mini" data-unban="${x}">追放を解除</button></li>`).join('')}</ul><p class="hint">追放中の人は招待できません。解除しても自動では戻らないので、必要なら招待し直してください。</p>` : '';
+  const canInvite = r.type === 'group' || isOwner;
+  const invite = r.type !== 'dm' && canInvite && outs.length ? `<form class="aform" data-i="${i}"><h4>友だちを招待</h4>
+    ${outs.map(x => `<label class="chk">${avHtml(x, 'av sm')}<span class="n">${esc(uname(x))}</span><input type="checkbox" name="add" value="${x}"></label>`).join('')}
+    <div class="btnrow"><button type="submit" class="primary">招待する</button></div></form>` : '';
+  const rename = r.type === 'dm' ? '' : canRename(r, u)
+    ? `<form class="rform" data-i="${i}"><label class="fld">${kind}名（20文字まで）<input type="text" name="rname" maxlength="20" value="${esc(r.name)}" required></label><p class="err" id="rerr${i}"></p><div class="btnrow"><button type="submit" class="primary">名前を保存</button></div></form>`
+    : `<p>${kind}名を変更できるのは ${esc(names([r.owner, ...r.editors]))} です。</p>`;
+  const note = isOwner ? `メンバーごとに${r.type === 'board' ? '「発言できる」「名前を変更できる」' : '「名前を変更できる」'}を指定できます。` : r.type === 'board' ? '発言できる人は作成者が決めます。' : '';
+  showSheet(i, `<h3>${esc(roomName(r, u))}</h3><p>${kind}・メンバー${r.members.length}人。${note}</p>${rename}
+    <ul class="mlist">${li}</ul>${banned}${invite}
+    <div class="btnrow"><button type="button" data-do="cipher">サーバーに保存されているデータを見る</button></div>
+    ${r.type !== 'dm' ? `<div class="btnrow"><button type="button" class="danger" data-leave="1">${kind}から退会する</button></div>` : ''}${closeBtn}`);
+}
+
+/* ---------- ホーム・友だち ---------- */
+const isFriend = (u, x) => S.friends[u].has(x);
+const CAKE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" class="cake"><path d="M4 21V12h16v9"/><path d="M2 21h20"/><path d="M4 15c2 1.5 4 1.5 6 0s4-1.5 6 0 3 1 4 0"/><path d="M12 12V8"/><path d="M12 5.5c.8-.8.8-1.8 0-2.5-.8.7-.8 1.7 0 2.5z"/></svg>';
+function bdayParts(x) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(usr(x).bday || ''); return m ? { y: +m[1], m: +m[2], d: +m[3] } : null; }
+function bdayText(x, forOthers) {
+  const b = bdayParts(x), p = usr(x); if (!b) return '';
+  if (forOthers && !p.bdayShow) return '';
+  return (!forOthers || p.bdayYear ? b.y + '年' : '') + b.m + '月' + b.d + '日';
+}
+function daysToBday(x) {
+  const b = bdayParts(x); if (!b) return null;
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  let n = new Date(t.getFullYear(), b.m - 1, b.d);
+  if (n < t) n = new Date(t.getFullYear() + 1, b.m - 1, b.d);
+  return Math.round((n - t) / DAY);
+}
+const visibleBday = x => usr(x).bdayShow && bdayParts(x);
+const bdayToday = x => visibleBday(x) && daysToBday(x) === 0;
+const requestsFor = u => IDS.filter(x => x !== u && S.friends[x].has(u) && !S.friends[u].has(x) && !S.dismissed[u].has(x));
+const findById = q => { const k = String(q).trim().replace(/^@/, '').toLowerCase(); return k ? IDS.find(x => S.users[x].uid.toLowerCase() === k) : undefined; };
+async function lookupHandle(h) {
+  if (!SERVER) return findById(h);
+  try { const r = await rpc('find_user', { handle: String(h).trim().replace(/^@/, '') }); if (!r) return undefined; mergeFound(r); return r.id; }
+  catch (e) { return undefined; }
+}
+const qrPayload = u => 'talkapp://add?id=' + S.users[u].uid;
+const parseQr = t => { const m = String(t).match(/^talkapp:\/\/add\?id=([\w.-]+)$/); return m ? m[1] : null; };
+
+function renderHome(i) {
+  const u = P[i].user, me = S.users[u], reqs = requestsFor(u), fr = IDS.filter(x => x !== u && isFriend(u, x));
+  $('homebody' + i).innerHTML = `
+    <div class="hcard">${avHtml(u, 'av big')}<div class="hinfo"><b>${esc(me.name)}</b><span>${esc(me.bio || 'ひとことは未設定です')}</span><small>ID：${esc(me.uid)}</small><small>${me.bday ? `誕生日：${bdayText(u, false)}（${me.bdayShow ? (me.bdayYear ? '年も含めて公開中' : '月日のみ公開中') : '非公開'}）` : '誕生日：未設定'}</small></div></div>
+    ${daysToBday(u) === 0 && me.bday ? `<p class="bnote">${CAKE}<span>お誕生日おめでとうございます！</span></p>` : ''}
+    <div class="btnrow"><button type="button" data-do="myprof">プロフィールを編集</button><button type="button" class="primary" data-addfriend="1">友だち追加</button></div>
+    ${reqs.length ? `<h4>あなたを友だちに追加した人</h4>${reqs.map(x => `<div class="frow">${avHtml(x, 'av', true)}<span class="n">${esc(uname(x))}<small>友だちに追加しますか？</small></span><button type="button" class="mini primary" data-addfr="${x}">追加</button><button type="button" class="mini" data-rmreq="${x}">削除</button></div>`).join('')}` : ''}
+    ${(() => {
+      const soon = fr.filter(visibleBday).map(x => ({ x, n: daysToBday(x) })).filter(o => o.n <= 7).sort((a, b) => a.n - b.n);
+      return soon.length ? `<h4>誕生日が近い友だち</h4>${soon.map(({ x, n }) => `<div class="frow">${avHtml(x, 'av', true)}<span class="n">${esc(uname(x))}<small>${n === 0 ? '今日が誕生日です' : n === 1 ? '明日が誕生日です' : `${n}日後が誕生日です`}（${bdayText(x, true)}）</small></span><button type="button" class="mini${n === 0 ? ' primary' : ''}" data-dm="${x}">${n === 0 ? 'お祝いする' : 'トーク'}</button></div>`).join('')}` : '';
+    })()}
+    <h4>友だち ${fr.length}</h4>
+    ${fr.map(x => `<button type="button" class="frow" data-prof="${x}">${avHtml(x)}<span class="n">${esc(uname(x))}<small>${bdayToday(x) ? '今日が誕生日です' : esc(S.users[x].bio || '')}</small></span>${bdayToday(x) ? CAKE : ''}</button>`).join('') || '<p class="empty">まだ友だちがいません。「友だち追加」から追加できます。</p>'}`;
+}
+
+function qrSvg(text) {
+  if (typeof qrcode !== 'function') return '';
+  try {
+    const q = qrcode(0, 'M'); q.addData(text); q.make();
+    const n = q.getModuleCount(); let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+    return `<svg viewBox="-3 -3 ${n + 6} ${n + 6}" shape-rendering="crispEdges" role="img" aria-label="友だち追加用QRコード"><rect x="-3" y="-3" width="${n + 6}" height="${n + 6}" fill="#fff"/><path d="${d}" fill="#111"/></svg>`;
+  } catch (e) { return ''; }
+}
+function openAddFriend(i, mode) {
+  stopCamera(i);
+  const p = P[i], u = p.user, o = P[1 - i].user || null;
+  mode = mode || 'qr';
+  const seg = `<div class="seg" role="radiogroup" aria-label="追加方法">
+    <label><input type="radio" name="amode" value="qr"${mode === 'qr' ? ' checked' : ''}><span>QRコード</span></label>
+    <label><input type="radio" name="amode" value="id"${mode === 'id' ? ' checked' : ''}><span>ID検索</span></label></div>`;
+  const body = mode === 'qr' ? `
+    <div class="qr">${qrSvg(qrPayload(u)) || '<p>QRコードを表示できませんでした。通信環境を確認するか、ID検索を使ってください。</p>'}<small>あなたのQRコード（ID：${esc(S.users[u].uid)}）。相手に読み取ってもらうと友だち追加されます。</small></div>
+    <h4>相手のQRコードを読み取る</h4>
+    <div class="btnrow"><button type="button" data-camera="1">カメラで読み取る</button><label class="filebtn2">画像から読み取る<input type="file" accept="image/*" data-qrimg="1"></label></div>
+    <video class="cam" id="cam${i}" playsinline muted hidden></video>
+    ${SERVER ? '' : `<button type="button" class="linkbtn" data-demoqr="1">試用モード：もう一方の画面${o ? `（${esc(uname(o))}）` : ''}のQRコードを読み取る</button>`}`
+    : `<form class="sform" data-i="${i}"><label class="fld">友だちのID<input type="text" name="q" placeholder="例：hanako_02" autocomplete="off" autocapitalize="off"></label><div class="btnrow"><button type="submit" class="primary">検索</button></div></form>`;
+  showSheet(i, `<h3>友だち追加</h3>${seg}${body}<div id="fres${i}" aria-live="polite"></div>${closeBtn}`);
+  if (mode === 'id') $('card' + i).querySelector('input[name=q]').focus();
+}
+function showFound(i, x, msg) {
+  const el = $('fres' + i); if (!el) return;
+  const u = P[i].user;
+  if (!x) { el.innerHTML = `<p class="err">${esc(msg || '該当するユーザーが見つかりませんでした')}</p>`; return; }
+  el.dataset.found = x;
+  const act = x === u ? '<span class="b2">あなたのアカウントです</span>'
+    : isFriend(u, x) ? `<span class="b2 on">友だち</span><button type="button" class="mini" data-dm="${x}">トーク</button>`
+    : `<button type="button" class="mini primary" data-addfr="${x}">追加</button>`;
+  el.innerHTML = `<div class="frow found">${avHtml(x)}<span class="n">${esc(uname(x))}<small>ID：${esc(S.users[x].uid)}</small></span>${act}</div>`;
+}
+async function handleQr(i, text) {
+  const h = parseQr(text);
+  if (!h) return showFound(i, null, 'このQRコードは友だち追加用ではありません');
+  const x = await lookupHandle(h);
+  showFound(i, x, x ? '' : 'このQRコードのユーザーは見つかりませんでした');
+}
+/* ---------- お知らせ ---------- */
+const startOfToday = () => { const t = new Date(); t.setHours(0, 0, 0, 0); return t.getTime(); };
+const notify = (u, n) => S.notices[u].push(Object.assign({ id: 'n' + (++S.seq), ts: Date.now(), read: false }, n));
+function noticesFor(u) {
+  const today = startOfToday(), key = x => x + ':' + dayKey(today);
+  const reqs = requestsFor(u).map(x => ({ id: 'req-' + x, type: 'request', who: x, ts: S.reqTs[x + '>' + u] || today, read: false }));
+  const bdays = IDS.filter(x => x !== u && isFriend(u, x) && bdayToday(x)).map(x => ({ id: 'bd-' + x, type: 'bday', who: x, ts: today, read: S.seenBday[u].has(key(x)) }));
+  const own = S.per[u] && bdayParts(u) && daysToBday(u) === 0 ? [{ id: 'bd-me', type: 'mybday', who: u, ts: today, read: S.seenBday[u].has(key(u)) }] : [];
+  return [...reqs, ...bdays, ...own, ...S.notices[u]].sort((a, b) => b.ts - a.ts);
+}
+// 申請は「追加」「削除」を押すまで消えないので、未読でなくても数に含める
+const noticeBadge = u => noticesFor(u).filter(n => n.type === 'request' || !n.read).length;
+function whenLabel(t) { return t === startOfToday() ? '今日' : dayKey(t) === dayKey(Date.now()) ? '今日 ' + hm(t) : md(t) + ' ' + hm(t); }
+function renderNotice(i) {
+  const u = P[i].user, list = noticesFor(u);
+  $('ncount' + i).textContent = list.length ? list.length + '件' : '';
+  $('noticebody' + i).innerHTML = list.map(n => {
+    const nm = esc(uname(n.who));
+    let text = '', act = '';
+    if (n.type === 'request') { text = `<b>${nm}</b>から友だち申請がされました`; act = `<div class="nact"><button type="button" class="mini primary" data-addfr="${n.who}">追加</button><button type="button" class="mini" data-rmreq="${n.who}">削除</button></div>`; }
+    else if (n.type === 'bday') { text = `今日は<b>${nm}</b>さんの誕生日です`; act = `<div class="nact"><button type="button" class="mini primary" data-dm="${n.who}">お祝いする</button></div>`; }
+    else if (n.type === 'mybday') text = '今日はあなたの誕生日です。おめでとうございます！';
+    else if (n.type === 'friend') { text = `<b>${nm}</b>と友だちになりました`; act = `<div class="nact"><button type="button" class="mini" data-dm="${n.who}">トーク</button></div>`; }
+    const icon = n.type === 'bday' || n.type === 'mybday' ? `<span class="nic">${CAKE}</span>` : avHtml(n.who, 'av', true);
+    return `<div class="nrow${n.read && n.type !== 'request' ? '' : ' new'}">${icon}<div class="nt"><p>${text}</p><small>${whenLabel(n.ts)}${n.type === 'request' ? '・追加か削除を選ぶまで残ります' : ''}</small>${act}</div></div>`;
+  }).join('') || '<p class="empty">お知らせはありません。</p>';
+  // 表示したものは既読にする（申請は対応するまで残る）
+  list.forEach(n => {
+    if (n.type === 'bday' || n.type === 'mybday') S.seenBday[u].add(n.who + ':' + dayKey(startOfToday()));
+    else if (n.type === 'friend') { const s = S.notices[u].find(x => x.id === n.id); if (s) s.read = true; S.per[u].seenN.add(n.id); }
+  });
+}
+
+function addFriend(i, x) {
+  const u = P[i].user; if (x === u) return;
+  const already = S.friends[u].has(x);
+  S.friends[u].add(x); S.dismissed[u].delete(x);
+  if (SERVER) {
+    rpc('add_friend', { friend: x }).then(refreshNow).catch(e => { if (!already) S.friends[u].delete(x); toast(i, errText(e)); render(); });
+    toast(i, `${uname(x)}を友だちに追加しました`); render(); return;
+  }
+  if (!already) {
+    if (S.friends[x].has(u)) { notify(u, { type: 'friend', who: x }); notify(x, { type: 'friend', who: u }); }
+    else S.reqTs[u + '>' + x] = Date.now();
+  }
+  toast(i, `${uname(x)}を友だちに追加しました`); render();
+}
+
+/* QRコードの読み取り：カメラ、または画像ファイル */
+const cams = {};
+async function startCamera(i) {
+  const v = $('cam' + i);
+  if (!navigator.mediaDevices?.getUserMedia || typeof jsQR !== 'function') return showFound(i, null, 'この環境ではカメラを使えません。「画像から読み取る」かID検索を使ってください。');
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    cams[i] = { st }; v.srcObject = st; v.hidden = false; await v.play(); scan(i);
+  } catch (e) { stopCamera(i); showFound(i, null, 'カメラを起動できませんでした。「画像から読み取る」かID検索を使ってください。'); }
+}
+function scan(i) {
+  const c = cams[i], v = $('cam' + i); if (!c || !v) return;
+  if (v.videoWidth) {
+    const cv = c.cv || (c.cv = document.createElement('canvas'));
+    cv.width = v.videoWidth; cv.height = v.videoHeight;
+    const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0);
+    const d = g.getImageData(0, 0, cv.width, cv.height), code = jsQR(d.data, d.width, d.height);
+    if (code) { stopCamera(i); return handleQr(i, code.data); }
+  }
+  c.raf = requestAnimationFrame(() => scan(i));
+}
+function stopCamera(i) {
+  const c = cams[i]; if (!c) return;
+  cancelAnimationFrame(c.raf); c.st.getTracks().forEach(t => t.stop()); delete cams[i];
+  const v = $('cam' + i); if (v) { v.hidden = true; v.srcObject = null; }
+}
+function readQrImage(i, file) {
+  if (typeof jsQR !== 'function') return showFound(i, null, 'QRコードを読み取れませんでした。通信環境を確認するか、ID検索を使ってください。');
+  const fr = new FileReader();
+  fr.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 1000 / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+      cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+      const g = cv.getContext('2d'); g.drawImage(im, 0, 0, cv.width, cv.height);
+      const d = g.getImageData(0, 0, cv.width, cv.height), code = jsQR(d.data, d.width, d.height);
+      code ? handleQr(i, code.data) : showFound(i, null, '画像からQRコードが見つかりませんでした');
+    };
+    im.onerror = () => showFound(i, null, '画像を読み込めませんでした');
+    im.src = fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+
+/* ---------- 編集・リプライ ---------- */
+function startEdit(i, m) {
+  const p = P[i]; p.replying = null; p.editing = m.id;
+  const inp = $('in' + i); inp.value = tx(m, p.user);
+  $('send' + i).textContent = '保存'; $('nr' + i).hidden = true;
+  updateSend(i); render(); inp.focus();
+}
+function stopEdit(i) {
+  P[i].editing = null; $('in' + i).value = '';
+  $('send' + i).textContent = '送信'; $('nr' + i).hidden = false;
+  updateSend(i); render();
+}
+function startReply(i, id) { if (P[i].editing) stopEdit(i); P[i].replying = id; render(); $('in' + i).focus(); }
+
+function doAct(i, act) {
+  const p = P[i], u = p.user, m = msgOf(p.sheet);
+  if (act === 'close' || !m) return closeSheet(i);
+  const text = tx(m, u);
+  if (act === 'copy') { copyText(text).then(ok => toast(i, ok ? 'コピーしました' : 'コピーできませんでした')); return closeSheet(i); }
+  if (act === 'part') return openPartCopy(i, text);
+  if (act === 'selall') { const ta = $('sel' + i); ta.focus(); ta.select(); return; }
+  if (act === 'copysel') {
+    const ta = $('sel' + i), s = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+    if (!s) return toast(i, 'コピーしたい部分を選択してください');
+    copyText(s).then(ok => toast(i, ok ? `「${s.length > 12 ? s.slice(0, 12) + '…' : s}」をコピーしました` : 'コピーできませんでした'));
+    return closeSheet(i);
+  }
+  if (act === 'reply') { closeSheet(i); return startReply(i, m.id); }
+  if (act === 'edit') { closeSheet(i); if (Date.now() - m.ts < EDIT_LIMIT) startEdit(i, m); return; }
+  if (act === 'hist') return openHistory(i, m.id);
+  if (act === 'askunsend') return confirmSheet(i, '送信を取り消しますか？メンバー全員の画面から消え、「送信取り消ししました」と表示されます。', 'unsend', '送信取り消し');
+  if (act === 'askdel') return confirmSheet(i, 'このメッセージを削除しますか？自分のトーク画面からのみ削除され、ほかの人の画面には残ります。', 'del', '削除');
+  if (act === 'unsend' && SERVER && m.type === 'user' && m.sender === u) { closeSheet(i); return rpc('unsend_message', { id: m.id }).then(refreshNow).catch(e => toast(i, errText(e))); }
+  if (act === 'unsend' && m.type === 'user' && m.sender === u) { m.unsent = true; m.enc = null; m.history = []; // 取り消した本文は暗号文ごと消す
+ P.forEach((q, k) => { if (q.editing === m.id) stopEdit(k); }); }
+  if (act === 'del' && m.type === 'user') { S.per[u].deleted.add(m.id); if (p.editing === m.id) stopEdit(i); }
+  closeSheet(i); render();
+}
+
+function doMisc(i, d) {
+  const u = P[i].user;
+  if (d === 'close') return closeSheet(i);
+  if (d === 'myprof') return openMyProfile(i);
+  if (d === 'restorepins') { S.per[u].pinHidden.clear(); render(); return openSettings(i); }
+  if (d === 'rmimg') { P[i].draftImg = ''; previewProfile(i); }
+  if (d === 'logout') return (async () => { await unbindPush(); logout(i, 'ログアウトしました'); })();
+  if (d === 'pushon') return enablePush(i);
+  if (d === 'pushoff') return disablePush(i);
+  if (d === 'cancel2fa') { if (SERVER && P[i].pending2fa) sb.auth.signOut().catch(() => {}); P[i].pending2fa = null; showLoginStep(i, false); return; }
+  if (d === 'toreg') { showStep(i, 'reg'); return; }
+  if (d === 'tologin') { showStep(i, 'login'); return; }
+  if (d === 'samples') return makeSamples(i);
+  if (d === 'wipe') return wipeAll();
+  if (d === 'chpw') return openChangePw(i);
+  if (d === '2fa') return S.users[u].totp ? open2faOff(i) : open2faSetup(i);
+  if (d === 'cipher') return openCipher(i);
+}
+
+/* ---------- 画面遷移・入力中・送信（5秒の猶予つき） ---------- */
+
+/* ---------- トーク一覧のメニュー：ピン留め・非表示・削除・退会 ---------- */
+function openRoomMenu(i, rid) {
+  const u = P[i].user, r = room(rid); if (!r || !r.members.includes(u)) return;
+  P[i].rsheet = rid;
+  const pinned = S.per[u].rpins.has(rid);
+  const t = (act, label, icon, o = {}) => `<button type="button" class="tile${o.danger ? ' danger' : ''}" data-ract="${act}"${o.off ? ' disabled' : ''}>${ic(icon)}<span>${label}</span></button>`;
+  const tiles = [t('pin', pinned ? 'ピン解除' : 'ピン留め', 'pin'), t('hide', '非表示', 'eyeoff'), t('askclear', 'トーク削除', 'del', { danger: true })];
+  if (r.type !== 'dm') tiles.push(t('askleave', '退会', 'leave', { danger: true }));
+  showSheet(i, `<div class="mhead"><p>${esc(roomName(r, u))}</p><button type="button" class="x" data-ract="close" aria-label="閉じる">×</button></div>
+    <div class="acts">${tiles.join('')}</div>
+    <p class="notes">非表示・削除したトークは、新しいメッセージが届くと一覧に戻ります。${r.type === 'dm' ? '' : '退会するとグループから抜け、以後のメッセージは届きません。'}</p>`);
+}
+async function doRoomAct(i, act) {
+  const p = P[i], u = p.user, rid = p.rsheet, r = room(rid), per = S.per[u];
+  if (act === 'close' || !r) return closeSheet(i);
+  const kind = kindOf(r);
+  if (act === 'pin') { if (per.rpins.has(rid)) per.rpins.delete(rid); else per.rpins.set(rid, Date.now()); closeSheet(i); render(); return toast(i, per.rpins.has(rid) ? 'トークをピン留めしました' : 'ピン留めを解除しました'); }
+  if (act === 'hide') {
+    const ms = roomMsgs(rid, u); per.hidden.set(rid, ms.length ? ms[ms.length - 1].ts : Date.now()); per.rpins.delete(rid);
+    if (p.room === rid) { p.room = null; resetComposer(i); }
+    closeSheet(i); render(); return toast(i, 'トークを非表示にしました');
+  }
+  if (act === 'askclear') return showSheet(i, `<p style="font-size:14px;color:var(--ink)">「${esc(roomName(r, u))}」のトーク履歴をこの端末から削除し、一覧からも消します。${r.type === 'dm' ? '' : kind + 'からは退会しません。'}削除した履歴は元に戻せません。ほかのメンバーの画面には残ります。</p>
+    <div class="btnrow"><button type="button" data-ract="close">キャンセル</button><button type="button" class="danger" data-ract="clear">削除する</button></div>`);
+  if (act === 'clear') {
+    per.cleared.set(rid, Date.now()); per.rpins.delete(rid); per.hidden.delete(rid);
+    S.msgs.forEach(m => { if (m.room === rid && SESS[u]) SESS[u].dec.delete(m.id); }); // 復号した本文も端末から消す
+    if (p.room === rid) { p.room = null; resetComposer(i); }
+    closeSheet(i); render(); return toast(i, 'トークを削除しました');
+  }
+  if (act === 'askleave') {
+    if (r.type === 'dm') return;
+    p.rsheet = rid;
+    return showSheet(i, `<p style="font-size:14px;color:var(--ink)">${kind}「${esc(r.name)}」から退会しますか？退会すると一覧から消え、以後のメッセージは届かなくなります。${r.owner === u ? '<br>あなたは作成者なので、残ったメンバーのうち1人が新しい管理者になります。' : ''}</p>
+      <div class="btnrow"><button type="button" data-ract="close">キャンセル</button><button type="button" class="danger" data-ract="leave">退会する</button></div>`);
+  }
+  if (act === 'leave' && SERVER) {
+    try { await rpc('leave_room', { room: rid }); closeSheet(i); if (p.room === rid) { p.room = null; resetComposer(i); } await refreshNow(); toast(i, `${kind}から退会しました`); }
+    catch (e) { toast(i, errText(e)); }
+    return;
+  }
+  if (act === 'leave') { removeMember(r, u, u); closeSheet(i); render(); return toast(i, `${kind}から退会しました`); }
+}
+/* メンバーを外す（退会・追放共通）。外れた人の鍵を消し、次の送信から新しい鍵にする */
+function removeMember(r, x, by) {
+  r.members = r.members.filter(y => y !== x);
+  if (r.speakers) r.speakers = r.speakers.filter(y => y !== x);
+  r.editors = (r.editors || []).filter(y => y !== x);
+  (r.ring || []).forEach(e => { delete e.keys[x]; });
+  r.needRotate = true;
+  const kind = kindOf(r), now = Date.now();
+  S.msgs.push(sysMsg(r.id, by === x ? `${uname(x)}が退会しました` : `${uname(by)}が${uname(x)}を${kind}から追放しました`, now));
+  if (r.owner === x) {
+    r.owner = r.members[0] || null;
+    if (r.owner) {
+      if (r.type === 'board' && !r.speakers.includes(r.owner)) r.speakers.push(r.owner);
+      S.msgs.push(sysMsg(r.id, `${uname(r.owner)}が新しい管理者になりました`, now));
+    }
+  }
+  if (S.typing[x] === r.id) S.typing[x] = null;
+  S.per[x].rpins.delete(r.id); S.per[x].hidden.delete(r.id);
+  if (SESS[x]) { [...SESS[x].roomKeys.keys()].forEach(k => { if (k.startsWith(r.id + '#')) SESS[x].roomKeys.delete(k); }); S.msgs.forEach(m => { if (m.room === r.id) SESS[x].dec.delete(m.id); }); }
+  P.forEach((q, k) => { if (q.user === x && q.room === r.id) { q.room = null; resetComposer(k); closeSheet(k); if (by !== x) toast(k, `${kind}「${r.name}」から追放されました`); } });
+  stickRoom(r.id);
+}
+async function banMember(i, x) {
+  const u = P[i].user, r = room(P[i].room);
+  if (!r || r.type === 'dm' || r.owner !== u || x === u || !r.members.includes(x)) return;
+  if (SERVER) {
+    try {
+      await rpc('ban_member', { room: r.id, user: x });
+      await refreshNow();
+      const r2 = room(r.id); if (r2 && r2.needRotate) await rotateKey(r2, u).catch(() => {}); // 追放した直後に鍵を替える
+      await refreshNow(); openInfo(i); toast(i, `${uname(x)}を追放しました`);
+    } catch (e) { toast(i, errText(e)); }
+    return;
+  }
+  removeMember(r, x, u);
+  r.banned = [...new Set([...(r.banned || []), x])];
+  await rotateKey(r, u); // 追放した直後に鍵を替える
+  syncDecrypt(); render(); openInfo(i); toast(i, `${uname(x)}を追放しました`);
+}
+
+/* ---------- ログイン・ログアウト ---------- */
+function showStep(i, step) {
+  const box = $('login' + i), lf = box.querySelector('.lform'), tf = box.querySelector('.tform'), rf = box.querySelector('.rgform');
+  lf.hidden = step !== 'login'; tf.hidden = step !== '2fa'; rf.hidden = step !== 'reg';
+  if (step === '2fa') { tf.reset(); $('terr' + i).textContent = ''; tf.elements.code.focus(); }
+  if (step === 'reg') { $('rgerr' + i).textContent = ''; rf.elements.handle.focus(); }
+}
+const showLoginStep = (i, two) => showStep(i, two ? '2fa' : 'login');
+async function doLogin(i, f) {
+  const key = f.elements.uid.value.trim().toLowerCase(), pw = f.elements.pw.value, err = $('lerr' + i), btn = $('lbtn' + i);
+  const left = lockLeft(key);
+  if (left) { err.textContent = `ログインの失敗が続いたため、あと${left}秒ロックされています`; return; }
+  btn.disabled = true; btn.textContent = '確認しています…'; err.textContent = '';
+  try {
+    if (SERVER) return await serverLogin(i, key, pw, err);
+    const u = findById(key);
+    // IDが存在しなくても同じ計算をして、応答時間からIDの有無を推測されないようにする
+    const { verifier, wrapKey } = await stretch(pw, await saltFor(key));
+    if (!u || !safeEq(verifier, S.users[u].verifier)) {
+      const a = failAuth(key), l = lockLeft(key);
+      err.textContent = l ? `失敗が続いたため${l}秒間ロックしました` : `IDまたはパスワードが違います（あと${LOCK_AFTER - a.fails}回失敗するとロックされます）`;
+      return;
+    }
+    if (P.some((q, k) => k !== i && q.user === u)) { err.textContent = 'このアカウントはもう一方の画面でログイン中です。先にそちらでログアウトしてください。'; return; }
+    if (S.users[u].totp) { P[i].pending2fa = { u, wrapKey, key }; showLoginStep(i, true); return; }
+    await finishLogin(i, u, wrapKey, key);
+  } catch (e) { err.textContent = 'ログインできませんでした：' + errText(e); }
+  finally { btn.disabled = false; btn.textContent = 'ログイン'; f.elements.pw.value = ''; }
+}
+/* サーバーモードのログイン：サーバーに送るのはパスワードそのものではなく、パスワードから作った照合用の値だけ
+   （秘密鍵を守る鍵はパスワードの別の部分から作るので、サーバーには分からない） */
+async function serverLogin(i, key, pw, err) {
+  const { verifier, wrapKey } = await stretch(pw, await saltFor(key));
+  const { error } = await sb.auth.signInWithPassword({ email: emailFor(key), password: verifier });
+  if (error) {
+    if (/invalid|credentials/i.test(error.message)) {
+      const a = failAuth(key), l = lockLeft(key);
+      err.textContent = l ? `失敗が続いたため${l}秒間ロックしました` : `IDまたはパスワードが違います（あと${LOCK_AFTER - a.fails}回失敗するとロックされます）`;
+    } else err.textContent = /rate|too many/i.test(error.message) ? 'ログインの試行が多すぎます。しばらく待ってからお試しください' : errText(error);
+    return;
+  }
+  const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aal && aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') { P[i].pending2fa = { wrapKey, key, server: true }; showLoginStep(i, true); return; }
+  await finishServerLogin(i, wrapKey, key);
+}
+async function finishServerLogin(i, wrapKey, key) {
+  const d = await rpc('bootstrap');
+  if (!d.private) { await sb.auth.signOut(); throw new Error('アカウント情報が見つかりません。新規登録をやり直してください'); }
+  ME = d.me;
+  const prefs = await dbGet('prefs:' + ME);
+  if (prefs) { try { const o = unpack(prefs); S.per[ME] = o.per; S.dismissed[ME] = o.dismissed; S.seenBday[ME] = o.seenBday; } catch (e) { /* 壊れた設定は捨てる */ } }
+  applyBoot(d);
+  const { data: fl } = await sb.auth.mfa.listFactors();
+  S.users[ME].totp = ((fl && fl.totp) || []).some(x => x.status === 'verified') ? 'on' : '';
+  await finishLogin(i, ME, wrapKey, key);
+  startRealtime(); syncTypingChannels(); syncPush();
+}
+async function do2fa(i, f) {
+  const pd = P[i].pending2fa, err = $('terr' + i); if (!pd) return showLoginStep(i, false);
+  if (pd.server) {
+    const { data: fl } = await sb.auth.mfa.listFactors();
+    const fac = ((fl && fl.totp) || []).find(x => x.status === 'verified');
+    const { error } = fac ? await sb.auth.mfa.challengeAndVerify({ factorId: fac.id, code: f.elements.code.value.trim() }) : { error: { message: '2段階認証の設定が見つかりません' } };
+    if (error) {
+      const a = failAuth(pd.key);
+      if (lockLeft(pd.key)) { P[i].pending2fa = null; sb.auth.signOut().catch(() => {}); showLoginStep(i, false); $('lerr' + i).textContent = `失敗が続いたため${lockLeft(pd.key)}秒間ロックしました`; return; }
+      err.textContent = `確認コードが違うか、期限が切れています（あと${LOCK_AFTER - a.fails}回失敗するとロックされます）`;
+      return;
+    }
+    P[i].pending2fa = null;
+    try { await finishServerLogin(i, pd.wrapKey, pd.key); } catch (e) { showLoginStep(i, false); $('lerr' + i).textContent = errText(e); }
+    return;
+  }
+  if (lockLeft(pd.key)) { P[i].pending2fa = null; showLoginStep(i, false); $('lerr' + i).textContent = `ログインの失敗が続いたため、あと${lockLeft(pd.key)}秒ロックされています`; return; }
+  const step = await checkTotp(S.users[pd.u].totp, f.elements.code.value.trim(), S.users[pd.u].totpLast);
+  if (!step) {
+    const a = failAuth(pd.key);
+    if (lockLeft(pd.key)) { P[i].pending2fa = null; showLoginStep(i, false); $('lerr' + i).textContent = `失敗が続いたため${lockLeft(pd.key)}秒間ロックしました`; return; }
+    err.textContent = `確認コードが違うか、期限が切れています（あと${LOCK_AFTER - a.fails}回失敗するとロックされます）`;
+    return;
+  }
+  S.users[pd.u].totpLast = step; // 同じコードの使い回しを防ぐ
+  P[i].pending2fa = null;
+  await finishLogin(i, pd.u, pd.wrapKey, pd.key);
+}
+async function finishLogin(i, u, wrapKey, key) {
+  const pv = S.users[u].priv;
+  const pk8 = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(pv.iv) }, wrapKey, unb64(pv.ct));
+  const priv = await crypto.subtle.importKey('pkcs8', pk8, ECDH, false, ['deriveKey']); // 取り出し不可の鍵として読み込む
+  delete AUTH[key];
+  SESS[u] = { priv, roomKeys: new Map(), dec: new Map() };
+  P[i] = newPhone(u); P[i].active = Date.now();
+  resetComposer(i); showLoginStep(i, false); $('login' + i).querySelector('.lform').reset(); $('lerr' + i).textContent = '';
+  render(); await syncDecrypt();
+  toast(i, uname(u) + 'としてログインしました');
+}
+function logout(i, why) {
+  const u = P[i].user; if (!u) return;
+  setTyping(u, null); closeSheet(i);
+  delete SESS[u]; // 秘密鍵・トーク鍵・復号した本文を端末から消す
+  if (SERVER) {
+    clearTimeout(saveTimer); savePrefs();
+    stopRealtime(); sb.auth.signOut().catch(() => {});
+    ME = null; S = emptyState(); IDS = [];
+  }
+  P[i] = newPhone(null); resetComposer(i); render();
+  $('lerr' + i).textContent = why || '';
+}
+
+/* 新規登録 */
+async function doRegister(i, f) {
+  const handle = f.elements.handle.value.trim().toLowerCase(), name = f.elements.name.value.trim(), n1 = f.elements.n1.value, n2 = f.elements.n2.value;
+  const err = $('rgerr' + i), btn = $('rgbtn' + i);
+  if (!/^[a-z0-9_.-]{3,20}$/.test(handle)) { err.textContent = 'IDは半角英小文字・数字・「_」「.」「-」の3〜20文字にしてください'; return; }
+  if (!name) { err.textContent = '表示名を入力してください'; return; }
+  const iss = pwIssues(n1, handle);
+  if (iss.length) { err.textContent = iss[0]; return; }
+  if (n1 !== n2) { err.textContent = '確認用のパスワードが一致しません'; return; }
+  btn.disabled = true; btn.textContent = '登録しています…'; err.textContent = '';
+  try {
+    if (SERVER) {
+      const { verifier, wrapKey } = await stretch(n1, await saltFor(handle));
+      const { data, error } = await sb.auth.signUp({ email: emailFor(handle), password: verifier });
+      if (error) { err.textContent = /registered|exists|already/i.test(error.message) ? 'このIDはすでに使われています' : errText(error); return; }
+      if (!data.session) { err.textContent = 'サーバーで「メールアドレスの確認」がオンになっているため登録を完了できません。管理者はSupabaseの設定で「Confirm email」をオフにしてください'; return; }
+      const keys = await makeKeys(wrapKey);
+      try { await rpc('register', { handle, name, pub: keys.pub, priv: keys.priv }); }
+      catch (e) { await sb.auth.signOut(); err.textContent = /duplicate|unique/i.test(e.message) ? 'このIDはすでに使われています' : errText(e); return; }
+      await finishServerLogin(i, wrapKey, handle);
+    } else {
+      if (findById(handle)) { err.textContent = 'このIDはすでに使われています'; return; }
+      const { wrapKey, ...acc } = await makeAccount(n1, handle);
+      const id = 'u' + Array.from(rnd(8), b => (b % 36).toString(36)).join('');
+      S.users[id] = Object.assign({ name, uid: handle, bio: '', color: COLORS[IDS.length % COLORS.length], img: '', bday: '', bdayShow: false, bdayYear: false, totp: '', totpLast: 0 }, acc);
+      refreshIds(); ensureUser(id);
+      await finishLogin(i, id, wrapKey, handle);
+    }
+    f.reset(); showStep(i, 'login');
+  } catch (e) { err.textContent = '登録できませんでした：' + errText(e); }
+  finally { btn.disabled = false; btn.textContent = '登録する'; }
+}
+// 試用モード：サンプルの4人を作る
+async function makeSamples(i) {
+  if (SERVER || IDS.length) return;
+  $('boot').textContent = 'サンプルを作成しています…'; $('boot').hidden = false;
+  await createSamples();
+  $('boot').hidden = true;
+  render(); saveSoon();
+}
+
+/* パスワード変更：秘密鍵を新しいパスワードで包み直す */
+function openChangePw(i) {
+  showSheet(i, `<form class="pwform" data-i="${i}"><h3>パスワードを変更</h3>
+    <label class="fld">今のパスワード<input type="password" name="cur" autocomplete="current-password" required></label>
+    <label class="fld">新しいパスワード<input type="password" name="n1" autocomplete="new-password" required></label>
+    <div class="meter"><i id="pwm${i}"></i></div><p class="hint" id="pwmt${i}">10文字以上で、英小文字・英大文字・数字・記号のうち3種類以上</p>
+    <label class="fld">新しいパスワード（確認）<input type="password" name="n2" autocomplete="new-password" required></label>
+    <p class="err" id="pwerr${i}" role="alert"></p>
+    <div class="btnrow"><button type="button" data-do="close">キャンセル</button><button type="submit" class="primary">変更する</button></div></form>`);
+  $('card' + i).querySelector('input[name=cur]').focus();
+}
+function updateMeter(i, pw, pre = 'pwm', handle = P[i].user ? usr(P[i].user).uid : '') {
+  const [label, w, c] = pwScore(pw), bar = $(pre + i); if (!bar) return;
+  bar.style.width = (pw ? w : 0) + '%'; bar.style.background = c;
+  const iss = pwIssues(pw, handle);
+  $(pre + 't' + i).textContent = pw ? `強さ：${label}${iss.length ? '。' + iss[0] : ''}` : '10文字以上で、英小文字・英大文字・数字・記号のうち3種類以上';
+}
+async function changePw(i, f) {
+  const u = P[i].user, err = $('pwerr' + i), cur = f.elements.cur.value, n1 = f.elements.n1.value, n2 = f.elements.n2.value, btn = f.querySelector('[type=submit]');
+  const handle = usr(u).uid, iss = pwIssues(n1, handle);
+  if (iss.length) { err.textContent = iss[0]; return; }
+  if (n1 !== n2) { err.textContent = '確認用のパスワードが一致しません'; return; }
+  if (n1 === cur) { err.textContent = '今と違うパスワードにしてください'; return; }
+  btn.disabled = true; btn.textContent = '変更しています…'; err.textContent = '';
+  try {
+    const salt = await saltFor(handle), old = await stretch(cur, salt);
+    if (!SERVER && !safeEq(old.verifier, S.users[u].verifier)) { err.textContent = '今のパスワードが違います'; return; }
+    const pv = S.users[u].priv;
+    let pk8;
+    try { pk8 = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(pv.iv) }, old.wrapKey, unb64(pv.ct)); }
+    catch (e) { err.textContent = '今のパスワードが違います'; return; } // 秘密鍵を開けない＝パスワードが違う
+    const nw = await stretch(n1, salt), iv = rnd(12);
+    const priv = { iv: b64(iv), ct: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, nw.wrapKey, pk8)) };
+    if (SERVER) {
+      const { error } = await sb.auth.updateUser({ password: nw.verifier });
+      if (error) { err.textContent = errText(error); return; }
+      try { await rpc('set_private', { priv }); }
+      catch (e) { await sb.auth.updateUser({ password: old.verifier }); err.textContent = '変更できませんでした：' + errText(e); return; } // 片方だけ変わらないよう元に戻す
+      S.users[u].priv = priv;
+    } else Object.assign(S.users[u], { verifier: nw.verifier, priv });
+    closeSheet(i); toast(i, 'パスワードを変更しました');
+  } catch (e) { err.textContent = '変更できませんでした：' + errText(e); }
+  finally { btn.disabled = false; btn.textContent = '変更する'; }
+}
+
+/* 2段階認証の設定・解除 */
+async function open2faSetup(i) {
+  const p = P[i], u = p.user;
+  if (SERVER) {
+    const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'トークアプリ ' + new Date().toISOString().slice(0, 16) });
+    if (error) return toast(i, '設定を始められませんでした：' + errText(error));
+    p.newFactor = data.id;
+    showSheet(i, `<form class="setform" data-i="${i}"><h3>2段階認証を設定</h3>
+      <p>Google Authenticator などの認証アプリでQRコードを読み取るか、下の文字列を入力してください。ログイン時にパスワードに加えて6桁のコードが必要になります。</p>
+      <div class="qr"><img src="${esc(data.totp.qr_code)}" alt="2段階認証用のQRコード" style="width:180px;height:180px;background:#fff;border-radius:12px"></div>
+      <p class="secret">${esc((data.totp.secret.match(/.{1,4}/g) || []).join(' '))}</p>
+      <label class="fld">認証アプリに表示された6桁のコード<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+      <p class="err" id="serr${i}" role="alert"></p>
+      <div class="btnrow"><button type="button" data-do="close">キャンセル</button><button type="submit" class="primary">オンにする</button></div></form>`);
+    return;
+  }
+  p.newTotp = b32enc(rnd(20));
+  showSheet(i, `<form class="setform" data-i="${i}"><h3>2段階認証を設定</h3>
+    <p>Google Authenticator などの認証アプリでQRコードを読み取るか、下の文字列を入力してください。ログイン時にパスワードに加えて6桁のコードが必要になります。</p>
+    <div class="qr">${qrSvg(otpUri(u)) || '<p>QRコードを表示できませんでした。下の文字列を認証アプリに入力してください。</p>'}</div>
+    <p class="secret">${p.newTotp.match(/.{1,4}/g).join(' ')}</p>
+    <label class="fld">認証アプリに表示された6桁のコード<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+    <p class="err" id="serr${i}" role="alert"></p>
+    <div class="btnrow"><button type="button" data-do="close">キャンセル</button><button type="submit" class="primary">オンにする</button></div>
+    <button type="button" class="linkbtn" data-democode2="1">デモ：認証アプリの代わりに、今の確認コードを表示する</button></form>`);
+}
+async function confirm2fa(i, f) {
+  if (SERVER) {
+    const p = P[i], { error } = await sb.auth.mfa.challengeAndVerify({ factorId: p.newFactor, code: f.elements.code.value.trim() });
+    if (error) { $('serr' + i).textContent = '確認コードが違います。認証アプリの時刻が合っているかも確認してください'; return; }
+    p.newFactor = null; S.users[p.user].totp = 'on';
+    closeSheet(i); toast(i, '2段階認証をオンにしました'); return;
+  }
+  const p = P[i], u = p.user, step = await checkTotp(p.newTotp, f.elements.code.value.trim(), 0);
+  if (!step) { $('serr' + i).textContent = '確認コードが違います。認証アプリの時刻が合っているかも確認してください'; return; }
+  S.users[u].totp = p.newTotp; S.users[u].totpLast = step; p.newTotp = null;
+  closeSheet(i); toast(i, '2段階認証をオンにしました');
+}
+function open2faOff(i) {
+  showSheet(i, `<form class="offform" data-i="${i}"><h3>2段階認証をオフにする</h3><p>安全のため、パスワードをもう一度入力してください。</p>
+    <label class="fld">パスワード<input type="password" name="pw" autocomplete="current-password" required></label>
+    <p class="err" id="oerr${i}" role="alert"></p>
+    <div class="btnrow"><button type="button" data-do="close">キャンセル</button><button type="submit" class="danger">オフにする</button></div></form>`);
+  $('card' + i).querySelector('input[name=pw]').focus();
+}
+async function disable2fa(i, f) {
+  const u = P[i].user, { verifier, wrapKey } = await stretch(f.elements.pw.value, await saltFor(usr(u).uid));
+  if (SERVER) {
+    const pv = S.users[u].priv;
+    try { await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(pv.iv) }, wrapKey, unb64(pv.ct)); }
+    catch (e) { $('oerr' + i).textContent = 'パスワードが違います'; return; }
+    const { data: fl } = await sb.auth.mfa.listFactors();
+    for (const x of ((fl && fl.totp) || [])) { const { error } = await sb.auth.mfa.unenroll({ factorId: x.id }); if (error) { $('oerr' + i).textContent = errText(error); return; } }
+    S.users[u].totp = ''; closeSheet(i); toast(i, '2段階認証をオフにしました'); return;
+  }
+  if (!safeEq(verifier, S.users[u].verifier)) { $('oerr' + i).textContent = 'パスワードが違います'; return; }
+  S.users[u].totp = ''; S.users[u].totpLast = 0;
+  closeSheet(i); toast(i, '2段階認証をオフにしました');
+}
+
+/* サーバーに保存されているデータ（暗号文）を見せる */
+function openCipher(i) {
+  const r = room(P[i].room); if (!r) return;
+  const list = S.msgs.filter(m => m.room === r.id).slice(-8).map(m => `<li>${m.type === 'system' ? 'システムメッセージ（暗号化の対象外）' : esc(uname(m.sender)) + '・' + hm(m.ts)}
+    <code>${m.type === 'system' ? esc(m.text) : m.enc ? esc(m.enc.ct.slice(0, 72)) + '…' : '（送信取り消しのため本文は削除済み）'}</code></li>`).join('');
+  showSheet(i, `<h3>サーバーに保存されているデータ</h3>
+    <p>サーバーにあるのは暗号文だけです。読むための鍵はメンバーの端末にしかなく、サーバーの管理者でも本文は読めません。名前・送信時刻・既読などの情報は暗号化していません。</p>
+    <ul class="cipher">${list}</ul>${closeBtn}`);
+}
+
+function resetComposer(i) {
+  const p = P[i]; p.editing = null; p.replying = null; p.noReply = false;
+  $('in' + i).value = ''; $('send' + i).textContent = '送信'; $('nr' + i).hidden = false;
+  $('nr' + i).setAttribute('aria-pressed', 'false'); updateSend(i);
+}
+function openRoom(i, id) { setTyping(P[i].user, null); P[i].room = id; P[i].tab = 'talk'; resetComposer(i); $('log' + i).dataset.stick = '1'; closeSheet(i); render(); }
+function updateSend(i) { $('send' + i).disabled = !$('in' + i).value.trim(); }
+function setTyping(u, rid) {
+  if (!u) return;
+  clearTimeout(typeTimers[u]);
+  if (rid) typeTimers[u] = setTimeout(() => setTyping(u, null), 3000);
+  const prev = S.typing[u] || null;
+  if (SERVER && u === ME) {
+    if (prev && prev !== rid) sendTyping(prev, false);
+    if (rid && (prev !== rid || Date.now() - lastTypingSent > 2500)) sendTyping(rid, true); // 入力が続く間は合図を送り直す
+  }
+  if (prev !== rid) { S.typing[u] = rid; render(); }
+}
+const stickRoom = rid => P.forEach((p, k) => { if (p.room === rid) $('log' + k).dataset.stick = '1'; });
+
+phones.addEventListener('input', e => {
+  const t = e.target, ph = t.closest('.phone'); if (!ph) return;
+  const i = +ph.dataset.i;
+  if (t.form && t.form.classList.contains('rgform') && (t.name === 'n1' || t.name === 'handle')) updateMeter(i, t.form.elements.n1.value, 'rgm', t.form.elements.handle.value.trim());
+  if (t.id === 'in' + i) { updateSend(i); setTyping(P[i].user, t.value.trim() && !P[i].editing ? P[i].room : null); }
+  if (t.form && t.form.classList.contains('pform') && t.name === 'name') previewProfile(i);
+  if (t.form && t.form.classList.contains('pwform') && t.name === 'n1') updateMeter(i, t.value);
+});
+phones.addEventListener('focusout', e => { const ph = e.target.closest('.phone'); if (ph && e.target.id === 'in' + ph.dataset.i) setTyping(P[+ph.dataset.i].user, null); });
+
+phones.addEventListener('change', e => {
+  const t = e.target, ph = t.closest('.phone'); if (!ph) return;
+  const i = +ph.dataset.i, u = P[i].user;
+  if (t.dataset.set) { S.per[u][t.dataset.set] = t.checked; render(); return; }
+  if (t.name === 'type' && t.form?.classList.contains('cform')) { t.form.dataset.type = t.value; $('cerr' + i).textContent = ''; return; }
+  if (t.name === 'color') return previewProfile(i);
+  if (t.dataset.img && t.files[0]) {
+    loadImg(t.files[0], url => { if (!url) { $('perr' + i).textContent = '画像を読み込めませんでした'; return; } P[i].draftImg = url; previewProfile(i); });
+    return;
+  }
+  if (t.name === 'amode') return openAddFriend(i, t.value);
+  if (t.dataset.qrimg && t.files[0]) return readQrImage(i, t.files[0]);
+  if (SERVER && (t.dataset.edt || t.dataset.spk)) {
+    const r = room(P[i].room), x = t.dataset.edt || t.dataset.spk;
+    if (!r || r.owner !== u) return;
+    t.disabled = true;
+    rpc('set_role', { room: r.id, user: x, role: t.dataset.edt ? 'editor' : 'speaker', on: t.checked })
+      .then(() => refreshNow()).then(() => openInfo(i))
+      .catch(err => { t.checked = !t.checked; t.disabled = false; toast(i, errText(err)); });
+    return;
+  }
+  if (t.dataset.edt) {
+    const r = room(P[i].room), x = t.dataset.edt;
+    if (!r || r.owner !== u) return;
+    r.editors = t.checked ? [...new Set([...r.editors, x])] : r.editors.filter(s => s !== x);
+    S.msgs.push(sysMsg(r.id, `${uname(u)}が${uname(x)}を${kindOf(r)}名を変更できる人${t.checked ? 'に追加しました' : 'から外しました'}`, Date.now()));
+    stickRoom(r.id); render(); return openInfo(i);
+  }
+  if (t.dataset.spk) {
+    const r = room(P[i].room), x = t.dataset.spk;
+    if (!r || r.owner !== u) return;
+    r.speakers = t.checked ? [...new Set([...r.speakers, x])] : r.speakers.filter(s => s !== x);
+    S.msgs.push(sysMsg(r.id, `${uname(u)}が${uname(x)}を発言できる人${t.checked ? 'に追加しました' : 'から外しました'}`, Date.now()));
+    P.forEach((q, k) => { if (q.room === r.id && q.user === x && !t.checked) resetComposer(k); });
+    stickRoom(r.id); render(); openInfo(i);
+  }
+});
+
+phones.addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, i = +f.closest('.phone').dataset.i, p = P[i], u = p.user;
+  if (f.classList.contains('lform')) return doLogin(i, f);
+  if (f.classList.contains('tform')) return do2fa(i, f);
+  if (f.classList.contains('setform')) return confirm2fa(i, f);
+  if (f.classList.contains('offform')) return disable2fa(i, f);
+  if (f.classList.contains('pwform')) return changePw(i, f);
+  if (f.classList.contains('rgform')) return doRegister(i, f);
+  if (!u) return;
+  if (f.classList.contains('pform')) {
+    const name = f.elements.name.value.trim();
+    if (!name) { $('perr' + i).textContent = '名前を入力してください'; return; }
+    const bday = f.elements.bday.value;
+    if (bday && (!/^\d{4}-\d{2}-\d{2}$/.test(bday) || bday > todayStr())) { $('perr' + i).textContent = '誕生日の日付を確認してください'; return; }
+    if (SERVER) {
+      const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+      try {
+        await rpc('save_profile', { name, bio: f.elements.bio.value.trim(), color: f.elements.color.value, img: p.draftImg !== undefined ? p.draftImg : usr(u).img, bday, bday_show: f.elements.bdayShow.checked, bday_year: f.elements.bdayYear.checked });
+        closeSheet(i); toast(i, 'プロフィールを保存しました'); refreshNow();
+      } catch (e) { $('perr' + i).textContent = errText(e); } finally { btn.disabled = false; }
+      return;
+    }
+    Object.assign(S.users[u], { name, bio: f.elements.bio.value.trim(), color: f.elements.color.value, bday, bdayShow: f.elements.bdayShow.checked, bdayYear: f.elements.bdayYear.checked });
+    if (p.draftImg !== undefined) S.users[u].img = p.draftImg;
+    closeSheet(i); render(); toast(i, 'プロフィールを保存しました'); return;
+  }
+  if (f.classList.contains('cform')) return createRoom(i, f);
+  if (f.classList.contains('sform')) {
+    const q = f.elements.q.value;
+    if (!q.trim()) return showFound(i, null, 'IDを入力してください');
+    return showFound(i, await lookupHandle(q), `ID「${q.trim()}」のユーザーは見つかりませんでした`);
+  }
+  if (f.classList.contains('rform')) {
+    const r = room(p.room), name = f.elements.rname.value.trim();
+    if (!r || !canRename(r, u)) return;
+    if (!name) { $('rerr' + i).textContent = '名前を入力してください'; return; }
+    if (SERVER) {
+      try { await rpc('rename_room', { room: r.id, name }); await refreshNow(); toast(i, '名前を変更しました'); openInfo(i); }
+      catch (e) { $('rerr' + i).textContent = errText(e); }
+      return;
+    }
+    if (name !== r.name) {
+      r.name = name;
+      S.msgs.push(sysMsg(r.id, `${uname(u)}が${kindOf(r)}名を「${name}」に変更しました`, Date.now()));
+      stickRoom(r.id); toast(i, '名前を変更しました');
+    }
+    render(); return openInfo(i);
+  }
+  if (f.classList.contains('aform')) {
+    const r = room(p.room), add = [...f.querySelectorAll('input[name=add]:checked')].map(x => x.value);
+    if (!r || !add.length) return;
+    if (add.some(x => (r.banned || []).includes(x))) return;
+    if (!SESS[u] || !SESS[u].roomKeys.get(r.id + '#' + curEp(r))) { toast(i, '暗号鍵を準備しています。少し待ってからもう一度お試しください'); return; }
+    if (SERVER) {
+      const keys = [];
+      for (let e = 0; e < r.ring.length; e++) { const k = SESS[u].roomKeys.get(r.id + '#' + e); if (k) for (const x of add) keys.push({ user: x, epoch: e, entry: await wrapFor(k, usr(x).pub) }); }
+      try { await rpc('invite', { room: r.id, users: add, keys }); await refreshNow(); openInfo(i); }
+      catch (e) { toast(i, errText(e)); }
+      return;
+    }
+    // 新メンバーにも、これまでのトーク鍵（自分が持っている世代）を渡す
+    for (let e = 0; e < r.ring.length; e++) { const k = SESS[u].roomKeys.get(r.id + '#' + e); if (k) for (const x of add) r.ring[e].keys[x] = await wrapFor(k, S.users[x].pub); }
+    r.members.push(...add); syncDecrypt();
+    S.msgs.push(sysMsg(r.id, `${uname(u)}が${names(add)}を招待しました`, Date.now()));
+    stickRoom(r.id); render(); openInfo(i); return;
+  }
+  // メッセージ送信（端末で暗号化してから保存）
+  const r = room(p.room), inp = $('in' + i), text = inp.value.trim();
+  if (!r || !text || !canPost(r, u)) return;
+  const se = SESS[u], key = se && await sendKey(r, u);
+  if (!key) { toast(i, '暗号鍵を準備しています。少し待ってから送信してください'); syncDecrypt(); return; }
+  if (p.editing) {
+    const m = msgOf(p.editing);
+    if (!m || m.unsent || Date.now() - m.ts >= EDIT_LIMIT) {
+      $('editbar' + i).firstElementChild.textContent = '30分を過ぎたため編集できませんでした';
+      setTimeout(() => { $('editbar' + i).firstElementChild.textContent = 'メッセージを編集中'; stopEdit(i); }, 1800);
+      return;
+    }
+    const old = tx(m, u), mk = se.roomKeys.get(r.id + '#' + (m.ep || 0));
+    stopEdit(i);
+    if (SERVER && old !== text && mk) {
+      const h = m.history.length, prevHist = (se.dec.get(m.id) || {}).hist || [];
+      try {
+        await rpc('edit_message', { id: m.id, h, enc: await seal(mk, text, aad(r.id, m.id)), hist: await seal(mk, old, aad(r.id, m.id, h)) });
+        se.dec.set(m.id, { ver: h + 2, text, hist: [...prevHist, old] });
+        await refreshNow();
+      } catch (e) { toast(i, '編集できませんでした：' + errText(e)); }
+    } else if (old !== text && mk) {
+      const h = m.history.length, prevHist = (se.dec.get(m.id) || {}).hist || [];
+      m.history.push({ ts: m.editedAt || m.ts, enc: await seal(mk, old, aad(r.id, m.id, h)) });
+      m.enc = await seal(mk, text, aad(r.id, m.id)); m.ver++;
+      m.edited = true; m.editedAt = Date.now();
+      se.dec.set(m.id, { ver: m.ver, text, hist: [...prevHist, old] });
+    }
+  } else {
+    const now = Date.now();
+    const m = uMsg(r.id, u, '', now, [], { noReply: p.noReply, replyTo: p.replying, pending: true, until: now + GRACE });
+    delete m._p; m.ep = curEp(r);
+    p.replying = null; p.noReply = false; $('nr' + i).setAttribute('aria-pressed', 'false');
+    inp.value = ''; updateSend(i);
+    m.enc = await seal(key, text, aad(r.id, m.id));
+    se.dec.set(m.id, { ver: 1, text, hist: [] });
+    S.msgs.push(m);
+    $('log' + i).dataset.stick = '1';
+  }
+  setTyping(u, null); render(); inp.focus(); syncDecrypt();
+});
+
+function cancelPending(i, id) {
+  const p = P[i], m = msgOf(id); if (!m || !m.pending) return;
+  S.msgs = S.msgs.filter(x => x !== m);
+  const inp = $('in' + i);
+  if (!inp.value && !p.editing) {
+    inp.value = tx(m, p.user); p.noReply = m.noReply; p.replying = m.replyTo;
+    $('nr' + i).setAttribute('aria-pressed', String(m.noReply)); updateSend(i);
+  }
+  render(); inp.focus();
+}
+function goto(i, id) {
+  const el = $('b' + i + '-' + id); if (!el) return;
+  el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600);
+}
+
+/* ---------- クリック ---------- */
+let press = null, lastLong = 0, eatClick = false;
+phones.addEventListener('click', e => {
+  if (eatClick) { eatClick = false; return; } // 長押しを離したときのクリックでメニューが閉じないように
+  const ph = e.target.closest('.phone'); if (!ph) return;
+  const i = +ph.dataset.i, p = P[i];
+  if (e.target.classList.contains('sheet')) return closeSheet(i);
+  const t = e.target.closest('button'); if (!t) return;
+  const d = t.dataset;
+  if (d.open) openRoom(i, d.open);
+  else if (d.back) { setTyping(p.user, null); p.room = null; resetComposer(i); closeSheet(i); render(); }
+  else if (d.new) openCreate(i);
+  else if (d.tabto) { p.tab = d.tabto; render(); }
+  else if (d.addfriend) openAddFriend(i, 'qr');
+  else if (d.addfr) {
+    addFriend(i, d.addfr);
+    const fres = $('fres' + i);
+    if (fres && !$('sheet' + i).hidden) showFound(i, d.addfr);
+    else if (!$('sheet' + i).hidden) openProfile(i, d.addfr);
+  }
+  else if (d.rmreq) { S.dismissed[p.user].add(d.rmreq); toast(i, `${uname(d.rmreq)}を一覧から削除しました`); render(); }
+  else if (d.unfriend && SERVER) {
+    const x = d.unfriend; S.friends[p.user].delete(x); S.dismissed[p.user].add(x);
+    rpc('remove_friend', { friend: x }).then(refreshNow).catch(e => toast(i, errText(e)));
+    toast(i, `${uname(x)}を友だちから削除しました`); render(); openProfile(i, x);
+  }
+  else if (d.unfriend) { S.friends[p.user].delete(d.unfriend); S.dismissed[p.user].add(d.unfriend); toast(i, `${uname(d.unfriend)}を友だちから削除しました`); render(); openProfile(i, d.unfriend); }
+  else if (d.camera) startCamera(i);
+  else if (d.demoqr) { if (P[1 - i].user) handleQr(i, qrPayload(P[1 - i].user)); else showFound(i, null, 'もう一方の画面でログインしてから試してください'); }
+  else if (d.fill) { const lf = $('login' + i).querySelector('.lform'); lf.elements.uid.value = S.users[d.fill].uid; lf.elements.pw.value = DEMO_PW[d.fill]; $('lerr' + i).textContent = ''; }
+  else if (d.pwshow) { const inp = t.previousElementSibling, on = inp.type === 'password'; inp.type = on ? 'text' : 'password'; t.textContent = on ? '隠す' : '表示'; t.setAttribute('aria-pressed', String(on)); }
+  else if (d.democode) { const pd = p.pending2fa; if (pd) totpAt(S.users[pd.u].totp, stepNow()).then(c => { $('terr' + i).textContent = `今の確認コード：${c}（30秒ごとに変わります）`; }); }
+  else if (d.democode2) { if (p.newTotp) totpAt(p.newTotp, stepNow()).then(c => { $('serr' + i).textContent = `今の確認コード：${c}（30秒ごとに変わります）`; }); }
+  else if (d.settings) openSettings(i);
+  else if (d.info) openInfo(i);
+  else if (d.prof) openProfile(i, d.prof);
+  else if (d.dm) startDm(i, d.dm);
+  else if (d.do) doMisc(i, d.do);
+  else if (d.cancel) stopEdit(i);
+  else if (d.unreply) { p.replying = null; render(); $('in' + i).focus(); }
+  else if (d.act) doAct(i, d.act);
+  else if (d.undo) cancelPending(i, +d.undo);
+  else if (d.hist) openHistory(i, +d.hist);
+  else if (d.goto) goto(i, +d.goto);
+  else if (d.ract) doRoomAct(i, d.ract);
+  else if (d.leave) { p.rsheet = p.room; doRoomAct(i, 'askleave'); }
+  else if (d.askban) {
+    const x = d.askban;
+    showSheet(i, `<p style="font-size:14px;color:var(--ink)">${esc(uname(x))}をこの${kindOf(room(p.room))}から追放しますか？追放するとメンバーから外れ、以後のメッセージは読めなくなります。追放を解除するまで再び招待することもできません。</p>
+      <div class="btnrow"><button type="button" data-do="close">キャンセル</button><button type="button" class="danger" data-ban="${x}">追放する</button></div>`);
+  }
+  else if (d.ban) banMember(i, d.ban);
+  else if (d.unban && SERVER) { const x = d.unban; rpc('unban_member', { room: p.room, user: x }).then(refreshNow).then(() => { toast(i, `${uname(x)}の追放を解除しました`); openInfo(i); }).catch(e => toast(i, errText(e))); }
+  else if (d.unban) { const r = room(p.room); if (r && r.owner === p.user) { r.banned = (r.banned || []).filter(x => x !== d.unban); toast(i, `${uname(d.unban)}の追放を解除しました`); openInfo(i); } }
+  else if (d.unhide) { S.per[p.user].hidden.delete(d.unhide); render(); openSettings(i); toast(i, 'トークを再表示しました'); }
+  else if (d.unpin) { S.per[p.user].pinHidden.add(+d.unpin); render(); }
+  else if (d.readnow) { unreadIn(p.room, p.user).forEach(m => m.readBy.add(p.user)); pushRead(p.room); render(); }
+  else if (t.id === 'nr' + i) { p.noReply = !p.noReply; t.setAttribute('aria-pressed', String(p.noReply)); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') P.forEach((p, i) => closeSheet(i)); });
+
+/* メニュー：PCは右クリック（キーボードはメニューキー／Shift+F10）、スマホは長押し */
+const target = e => e.target.closest?.('[data-m],[data-rm]');
+const openFor = el => el.dataset.m ? openMenu(phoneOf(el), +el.dataset.m) : openRoomMenu(phoneOf(el), el.dataset.rm);
+const phoneOf = el => +el.closest('.phone').dataset.i;
+phones.addEventListener('contextmenu', e => {
+  const el = target(e); if (!el) return;
+  e.preventDefault();
+  if (Date.now() - lastLong < 800) return;
+  openFor(el);
+});
+phones.addEventListener('pointerdown', e => {
+  eatClick = false;
+  if (e.pointerType === 'mouse') return;
+  const el = target(e); if (!el) return;
+  press = { x: e.clientX, y: e.clientY, timer: setTimeout(() => {
+    lastLong = Date.now(); press = null; eatClick = true;
+    navigator.vibrate?.(15);
+    openFor(el);
+  }, LONG) };
+});
+const endPress = () => { if (press) { clearTimeout(press.timer); press = null; } };
+phones.addEventListener('pointermove', e => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > MOVE) endPress(); });
+['pointerup', 'pointercancel'].forEach(t => phones.addEventListener(t, endPress));
+phones.addEventListener('scroll', endPress, true);
+
+/* 送信待ちのカウントダウン：数字だけ書き換え、5秒たったらメンバーに届ける */
+setInterval(() => {
+  const now = Date.now(); let arrived = false;
+  for (const m of S.msgs) {
+    if (!m.pending) continue;
+    if (now >= m.until) { if (!m.sending) deliver(m); }
+    else document.querySelectorAll(`[data-cd="${m.id}"]`).forEach(el => { el.textContent = secLeft(m); });
+  }
+  if (arrived) render();
+}, 250);
+// 時刻と期限切れのピンを最新に保つ
+setInterval(() => { if (P.every((p, i) => $('sheet' + i).hidden) && !document.activeElement?.matches('select')) render(); }, 30000);
+
+/* ---------- 狭い画面用の切替タブ ---------- */
+document.querySelector('.tabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('.phone').forEach(p => p.classList.toggle('on', p.id === 'ph' + b.dataset.tab));
+});
+$('reset').addEventListener('click', () => {
+  if (SERVER) return;
+  [0, 1].forEach(i => closeSheet(i));
+  showSheet(0, `<h3>この端末のデータをすべて消す</h3><p>試用モードで作ったアカウント・トーク・設定をすべて消して、最初の状態に戻します。元に戻せません。</p>
+    <div class="btnrow"><button type="button" data-do="close">キャンセル</button><button type="button" class="danger" data-do="wipe">すべて消す</button></div>`);
+});
+async function wipeAll() {
+  Object.keys(typeTimers).forEach(k => clearTimeout(typeTimers[k]));
+  Object.keys(SESS).forEach(k => delete SESS[k]); Object.keys(AUTH).forEach(k => delete AUTH[k]);
+  clearTimeout(saveTimer); await dbClear();
+  S = emptyState(); IDS = []; P = [newPhone(null), newPhone(null)];
+  [0, 1].forEach(i => { closeSheet(i); resetComposer(i); showStep(i, 'login'); $('lerr' + i).textContent = ''; $('demo' + i).dataset.k = ''; });
+  render();
+}
+
+// 操作した時刻を記録し、10分間操作がなければ自動でログアウト
+['pointerdown', 'keydown', 'input'].forEach(t => phones.addEventListener(t, e => { const ph = e.target.closest?.('.phone'); if (ph) P[+ph.dataset.i].active = Date.now(); }, true));
+setInterval(() => P.forEach((p, i) => { if (p.user && Date.now() - (p.active || 0) > IDLE_LIMIT) logout(i, '10分間操作がなかったため、安全のためログアウトしました'); }), 5000);
+
+(async () => {
+  if (!window.crypto || !crypto.subtle) { $('boot').textContent = 'このブラウザでは暗号機能を使えないため起動できません（https で開いてください）。'; return; }
+  S = emptyState();
+  if (CFG.supabaseUrl && !SERVER) { $('boot').textContent = 'サーバーに接続するためのプログラムを読み込めませんでした。通信環境を確認して、もう一度開いてください。'; return; }
+  if (SERVER) {
+    initServer(); document.body.classList.add('server');
+    $('intro').textContent = 'メッセージは端末で暗号化され、トークのメンバーだけが読めます。';
+  } else {
+    const saved = await dbGet('state'); // 前回までのデータ（暗号化されたまま保存されている）
+    if (saved) { try { const o = unpack(saved); Object.assign(S, o.S, { typing: {} }); Object.assign(AUTH, o.AUTH || {}); } catch (e) { S = emptyState(); } }
+    refreshIds(); IDS.forEach(ensureUser);
+  }
+  P = [newPhone(null), newPhone(null)];
+  booted = true;
+  [0, 1].forEach(i => { $('log' + i).dataset.stick = '1'; });
+  render();
+  $('boot').hidden = true;
+})();
+}
+</script>
+<script>
+{
+  // サービスワーカー：https（またはlocalhost）で開いたときだけ登録する
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  }
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  // Android・PC の Chrome / Edge：インストールボタンを出す
+  let deferred = null;
+  const btn = document.getElementById('install');
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; btn.hidden = false; });
+  btn.addEventListener('click', async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; btn.hidden = true; });
+  addEventListener('appinstalled', () => { btn.hidden = true; });
+  // iPhone・iPad の Safari：追加方法を案内する
+  if (!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent)) document.getElementById('ioshint').hidden = false;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,562 @@
+-- =====================================================================
+-- トークアプリ：Supabase 用のデータベース設定
+-- Supabase の「SQL Editor」にこのファイルの中身を貼り付けて「Run」してください。
+--
+-- 方針
+--  ・メッセージ本文は端末で暗号化された「暗号文」だけを保存する（サーバーでは読めない）
+--  ・テーブルを直接書き換えることは禁止し、すべての書き込みは下の関数（RPC）を通す
+--    関数の中で「ログインしているか」「2段階認証を済ませたか」「権限があるか」を確認する
+--  ・読み込みは行単位のアクセス制限（RLS）で、自分に関係するデータだけに限る
+-- =====================================================================
+
+create extension if not exists pgcrypto;
+
+-- ---------- テーブル ----------
+create table if not exists public.profiles (
+  id          uuid primary key references auth.users on delete cascade,
+  handle      text not null unique check (handle ~ '^[a-z0-9_.-]{3,20}$'),
+  name        text not null check (char_length(name) between 1 and 20),
+  bio         text not null default '' check (char_length(bio) <= 40),
+  color       text not null default '#4f9aa6' check (color ~ '^#[0-9a-fA-F]{6}$'),
+  img         text not null default '' check (char_length(img) <= 80000),
+  bday_public text not null default '',          -- 公開している範囲だけ（'YYYY-MM-DD' か '--MM-DD'）
+  pub         jsonb not null,                    -- 公開鍵（ECDH P-256）
+  created_at  timestamptz not null default now()
+);
+
+create table if not exists public.private_data (
+  id        uuid primary key references auth.users on delete cascade,
+  priv      jsonb not null,                      -- パスワード由来の鍵で暗号化した秘密鍵
+  bday      text not null default '',
+  bday_show boolean not null default false,
+  bday_year boolean not null default false
+);
+
+create table if not exists public.friends (
+  owner      uuid not null references auth.users on delete cascade,
+  friend     uuid not null references auth.users on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (owner, friend),
+  check (owner <> friend)
+);
+
+create table if not exists public.rooms (
+  id          uuid primary key default gen_random_uuid(),
+  type        text not null check (type in ('dm', 'group', 'board')),
+  name        text not null default '' check (char_length(name) <= 20),
+  owner       uuid references auth.users on delete set null,
+  color       text not null default '#4a9d5b' check (color ~ '^#[0-9a-fA-F]{6}$'),
+  speakers    uuid[] not null default '{}',
+  editors     uuid[] not null default '{}',
+  banned      uuid[] not null default '{}',
+  epoch       int not null default 0,            -- 今使っているトーク鍵の世代
+  need_rotate boolean not null default false,    -- 退会・追放のあと、鍵の作り直しが必要
+  dm_key      text unique,
+  created_at  timestamptz not null default now()
+);
+
+create table if not exists public.room_members (
+  room_id   uuid not null references public.rooms on delete cascade,
+  user_id   uuid not null references auth.users on delete cascade,
+  joined_at timestamptz not null default now(),
+  last_read timestamptz not null default now(),
+  primary key (room_id, user_id)
+);
+
+create table if not exists public.room_keys (
+  room_id uuid not null references public.rooms on delete cascade,
+  epoch   int not null,
+  user_id uuid not null references auth.users on delete cascade,
+  entry   jsonb not null,                        -- その人の公開鍵で包んだトーク鍵
+  primary key (room_id, epoch, user_id)
+);
+
+create table if not exists public.messages (
+  id         bigint primary key,
+  room_id    uuid not null references public.rooms on delete cascade,
+  kind       text not null check (kind in ('user', 'system')),
+  sender     uuid references auth.users on delete set null,
+  ts         timestamptz not null default now(),
+  ep         int not null default 0,
+  enc        jsonb,                              -- 暗号文（送信取り消しで null）
+  text       text,                               -- システムメッセージだけ平文
+  history    jsonb not null default '[]',        -- 編集前の暗号文
+  edited_at  timestamptz,
+  unsent     boolean not null default false,
+  no_reply   boolean not null default false,
+  reply_to   bigint
+);
+create index if not exists messages_room_ts on public.messages (room_id, ts);
+alter table public.messages add column if not exists notified boolean not null default false; -- 通知を送ったか
+
+-- 通知を受け取る端末（ブラウザが発行する宛先と、通知を暗号化するための公開情報）
+create table if not exists public.push_subs (
+  endpoint   text primary key check (endpoint ~ '^https://' and char_length(endpoint) <= 1000),
+  user_id    uuid not null references auth.users on delete cascade,
+  p256dh     text not null check (char_length(p256dh) <= 200),
+  auth       text not null check (char_length(auth) <= 100),
+  created_at timestamptz not null default now()
+);
+
+-- ---------- 共通の確認 ----------
+-- 2段階認証を設定している人は、コードを入力したセッション（aal2）でなければ何もできない
+create or replace function public.aal_ok() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((auth.jwt() ->> 'aal') = 'aal2', false)
+      or not exists (select 1 from auth.mfa_factors f where f.user_id = auth.uid() and f.status = 'verified');
+$$;
+
+create or replace function public.me() returns uuid
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'ログインが必要です'; end if;
+  if not public.aal_ok() then raise exception '2段階認証が必要です'; end if;
+  return auth.uid();
+end $$;
+
+create or replace function public.is_member(r uuid, u uuid default auth.uid()) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.room_members m where m.room_id = r and m.user_id = u);
+$$;
+
+create or replace function public.is_friend(a uuid, b uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.friends f where f.owner = a and f.friend = b);
+$$;
+
+-- プロフィールを見られるのは、本人・友だち（どちら向きでも）・同じトークのメンバー・自分のトークで追放した人
+create or replace function public.can_see_profile(target uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select target = auth.uid()
+    or exists (select 1 from public.friends f where (f.owner = auth.uid() and f.friend = target) or (f.owner = target and f.friend = auth.uid()))
+    or exists (select 1 from public.room_members a join public.room_members b on a.room_id = b.room_id where a.user_id = auth.uid() and b.user_id = target)
+    or exists (select 1 from public.rooms r join public.room_members m on m.room_id = r.id where m.user_id = auth.uid() and target = any (r.banned));
+$$;
+
+create or replace function public.new_id() returns bigint
+language sql volatile as $$ select floor(random() * 4503599627370496)::bigint $$;
+
+create or replace function public.sys(r uuid, t text) returns void
+language sql security definer set search_path = '' as $$
+  insert into public.messages (id, room_id, kind, text) values (public.new_id(), r, 'system', t);
+$$;
+
+create or replace function public.uname(u uuid) returns text
+language sql stable security definer set search_path = '' as $$ select coalesce((select name from public.profiles where id = u), '（退会したユーザー）') $$;
+
+create or replace function public.kind_label(t text) returns text
+language sql immutable as $$ select case t when 'group' then 'グループ' when 'board' then '掲示板' else 'トーク' end $$;
+
+create or replace function public.ms(t timestamptz) returns bigint
+language sql immutable as $$ select (extract(epoch from t) * 1000)::bigint $$;
+
+-- ---------- 読み込みのアクセス制限（RLS） ----------
+alter table public.profiles     enable row level security;
+alter table public.private_data enable row level security;
+alter table public.friends      enable row level security;
+alter table public.rooms        enable row level security;
+alter table public.room_members enable row level security;
+alter table public.room_keys    enable row level security;
+alter table public.messages     enable row level security;
+alter table public.push_subs    enable row level security;
+
+drop policy if exists sel on public.profiles;
+create policy sel on public.profiles     for select to authenticated using (public.aal_ok() and public.can_see_profile(id));
+drop policy if exists sel on public.private_data;
+create policy sel on public.private_data for select to authenticated using (public.aal_ok() and id = auth.uid());
+drop policy if exists sel on public.friends;
+create policy sel on public.friends      for select to authenticated using (public.aal_ok() and (owner = auth.uid() or friend = auth.uid()));
+drop policy if exists sel on public.rooms;
+create policy sel on public.rooms        for select to authenticated using (public.aal_ok() and public.is_member(id));
+drop policy if exists sel on public.room_members;
+create policy sel on public.room_members for select to authenticated using (public.aal_ok() and public.is_member(room_id));
+drop policy if exists sel on public.room_keys;
+create policy sel on public.room_keys    for select to authenticated using (public.aal_ok() and user_id = auth.uid());
+drop policy if exists sel on public.messages;
+create policy sel on public.messages     for select to authenticated using (public.aal_ok() and public.is_member(room_id));
+drop policy if exists sel on public.push_subs;
+create policy sel on public.push_subs    for select to authenticated using (public.aal_ok() and user_id = auth.uid());
+-- 書き込み用のポリシーは作らない（＝直接の書き込みはすべて拒否。下の関数からだけ書ける）
+
+-- ---------- アカウント ----------
+create or replace function public.register(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'ログインが必要です'; end if;
+  insert into public.profiles (id, handle, name, pub) values (me, lower(p ->> 'handle'), p ->> 'name', p -> 'pub');
+  insert into public.private_data (id, priv) values (me, p -> 'priv');
+end $$;
+
+create or replace function public.set_private(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.private_data set priv = p -> 'priv' where id = public.me();
+end $$;
+
+create or replace function public.save_profile(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); b text := coalesce(p ->> 'bday', ''); s boolean := coalesce((p ->> 'bday_show')::boolean, false); y boolean := coalesce((p ->> 'bday_year')::boolean, false);
+begin
+  if b <> '' and (b !~ '^\d{4}-\d{2}-\d{2}$' or b::date > current_date) then raise exception '誕生日の日付が正しくありません'; end if;
+  update public.profiles set
+    name = p ->> 'name', bio = coalesce(p ->> 'bio', ''), color = p ->> 'color', img = coalesce(p ->> 'img', ''),
+    bday_public = case when b = '' or not s then '' when y then b else '--' || substr(b, 6) end
+  where id = me;
+  update public.private_data set bday = b, bday_show = s, bday_year = y where id = me;
+end $$;
+
+create or replace function public.find_user(p jsonb) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare me uuid := public.me(); r jsonb;
+begin
+  select jsonb_build_object('id', id, 'handle', handle, 'name', name, 'bio', bio, 'color', color, 'img', img, 'pub', pub)
+    into r from public.profiles where handle = lower(trim(p ->> 'handle'));
+  return r;
+end $$;
+
+create or replace function public.add_friend(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); f uuid := (p ->> 'friend')::uuid;
+begin
+  if f = me or not exists (select 1 from public.profiles where id = f) then raise exception 'このユーザーは追加できません'; end if;
+  insert into public.friends (owner, friend) values (me, f) on conflict do nothing;
+end $$;
+
+create or replace function public.remove_friend(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.friends where owner = public.me() and friend = (p ->> 'friend')::uuid;
+end $$;
+
+-- ---------- まとめて読み込む（ログイン後と、更新の知らせを受けたとき） ----------
+create or replace function public.bootstrap(p jsonb default '{}') returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  return jsonb_build_object(
+    'me', me,
+    'private', (select jsonb_build_object('priv', d.priv, 'bday', d.bday, 'bday_show', d.bday_show, 'bday_year', d.bday_year) from public.private_data d where d.id = me),
+    'profiles', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'handle', x.handle, 'name', x.name, 'bio', x.bio, 'color', x.color, 'img', x.img, 'bday', x.bday_public, 'pub', x.pub))
+                          from public.profiles x where public.can_see_profile(x.id)), '[]'),
+    'friends', coalesce((select jsonb_agg(jsonb_build_object('owner', f.owner, 'friend', f.friend, 'ts', public.ms(f.created_at)))
+                         from public.friends f where f.owner = me or f.friend = me), '[]'),
+    'rooms', coalesce((select jsonb_agg(jsonb_build_object(
+                         'id', r.id, 'type', r.type, 'name', r.name, 'owner', r.owner, 'color', r.color,
+                         'speakers', to_jsonb(r.speakers), 'editors', to_jsonb(r.editors), 'banned', to_jsonb(r.banned),
+                         'epoch', r.epoch, 'need_rotate', r.need_rotate,
+                         'members', (select jsonb_agg(jsonb_build_object('user', m.user_id, 'last_read', public.ms(m.last_read)) order by m.joined_at)
+                                     from public.room_members m where m.room_id = r.id)))
+                       from public.rooms r where public.is_member(r.id, me)), '[]'),
+    'keys', coalesce((select jsonb_agg(jsonb_build_object('room', k.room_id, 'epoch', k.epoch, 'entry', k.entry))
+                      from public.room_keys k where k.user_id = me), '[]'),
+    'messages', coalesce((select jsonb_agg(jsonb_build_object(
+                            'id', m.id, 'room', m.room_id, 'kind', m.kind, 'sender', m.sender, 'ts', public.ms(m.ts), 'ep', m.ep,
+                            'enc', m.enc, 'text', m.text, 'history', m.history, 'edited_at', public.ms(m.edited_at),
+                            'unsent', m.unsent, 'no_reply', m.no_reply, 'reply_to', m.reply_to) order by m.ts)
+                          from public.messages m where public.is_member(m.room_id, me)), '[]')
+  );
+end $$;
+
+-- ---------- トーク ----------
+create or replace function public.create_room(p jsonb) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := public.me(); t text := p ->> 'type'; nm text := trim(coalesce(p ->> 'name', '')); rid uuid;
+  mem uuid[]; spk uuid[]; u uuid;
+begin
+  if t not in ('group', 'board') then raise exception '種類が正しくありません'; end if;
+  select coalesce(array_agg(distinct x::uuid), '{}') into mem from jsonb_array_elements_text(p -> 'members') x where x::uuid <> me;
+  if cardinality(mem) = 0 then raise exception 'メンバーを1人以上選んでください'; end if;
+  foreach u in array mem loop
+    if not public.is_friend(me, u) then raise exception '友だちだけを招待できます'; end if;
+  end loop;
+  if nm = '' then nm := '新しい' || public.kind_label(t); end if;
+  select coalesce(array_agg(distinct x::uuid), '{}') into spk from jsonb_array_elements_text(coalesce(p -> 'speakers', '[]')) x where x::uuid = any (mem);
+  insert into public.rooms (type, name, owner, color, speakers)
+    values (t, nm, me, coalesce(p ->> 'color', '#4a9d5b'), case when t = 'board' then array[me] || spk else '{}' end)
+    returning id into rid;
+  insert into public.room_members (room_id, user_id) select rid, x from unnest(array[me] || mem) x;
+  foreach u in array (array[me] || mem) loop
+    if p -> 'keys' ->> u::text is null then raise exception '暗号鍵が足りません'; end if;
+    insert into public.room_keys (room_id, epoch, user_id, entry) values (rid, 0, u, p -> 'keys' -> u::text);
+  end loop;
+  perform public.sys(rid, public.uname(me) || 'が' || public.kind_label(t) || '「' || nm || '」を作成しました');
+  perform public.sys(rid, (select string_agg(public.uname(x), '、') from unnest(mem) x) || 'が参加しました');
+  if t = 'board' then
+    perform public.sys(rid, '発言できる人：' || (select string_agg(public.uname(x), '、') from unnest(array[me] || spk) x));
+  end if;
+  return rid;
+end $$;
+
+create or replace function public.open_dm(p jsonb) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); o uuid := (p ->> 'other')::uuid; k text; rid uuid;
+begin
+  if o = me then raise exception '自分とはトークできません'; end if;
+  k := least(me::text, o::text) || ':' || greatest(me::text, o::text);
+  select id into rid from public.rooms where dm_key = k;
+  if rid is not null then return rid; end if;
+  if not (public.is_friend(me, o) or public.is_friend(o, me)) then raise exception '友だちになってからトークできます'; end if;
+  if p -> 'keys' ->> me::text is null or p -> 'keys' ->> o::text is null then raise exception '暗号鍵が足りません'; end if;
+  insert into public.rooms (type, dm_key, owner) values ('dm', k, me) returning id into rid;
+  insert into public.room_members (room_id, user_id) values (rid, me), (rid, o);
+  insert into public.room_keys (room_id, epoch, user_id, entry) values (rid, 0, me, p -> 'keys' -> me::text), (rid, 0, o, p -> 'keys' -> o::text);
+  perform public.sys(rid, public.uname(me) || 'と' || public.uname(o) || 'がトークを開始しました');
+  return rid;
+end $$;
+
+create or replace function public.invite(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); rid uuid := (p ->> 'room')::uuid; r public.rooms; adds uuid[]; u uuid; e jsonb;
+begin
+  select * into r from public.rooms where id = rid for update;
+  if r.id is null or not public.is_member(rid, me) or r.type = 'dm' then raise exception '招待できません'; end if;
+  if r.type = 'board' and r.owner <> me then raise exception '掲示板に招待できるのは作成者だけです'; end if;
+  select coalesce(array_agg(distinct x::uuid), '{}') into adds from jsonb_array_elements_text(p -> 'users') x;
+  foreach u in array adds loop
+    if not public.is_friend(me, u) then raise exception '友だちだけを招待できます'; end if;
+    if u = any (r.banned) then raise exception '追放中の人は招待できません'; end if;
+    if public.is_member(rid, u) then raise exception 'すでにメンバーです'; end if;
+    if not exists (select 1 from jsonb_array_elements(p -> 'keys') k where k ->> 'user' = u::text and (k ->> 'epoch')::int = r.epoch) then
+      raise exception '暗号鍵が足りません';
+    end if;
+  end loop;
+  for e in select * from jsonb_array_elements(p -> 'keys') loop
+    if (e ->> 'user')::uuid = any (adds) and (e ->> 'epoch')::int between 0 and r.epoch then
+      insert into public.room_keys (room_id, epoch, user_id, entry) values (rid, (e ->> 'epoch')::int, (e ->> 'user')::uuid, e -> 'entry') on conflict do nothing;
+    end if;
+  end loop;
+  insert into public.room_members (room_id, user_id) select rid, x from unnest(adds) x;
+  perform public.sys(rid, public.uname(me) || 'が' || (select string_agg(public.uname(x), '、') from unnest(adds) x) || 'を招待しました');
+end $$;
+
+-- メンバーを外す（退会・追放の共通処理）
+create or replace function public.drop_member(rid uuid, u uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare r public.rooms; nxt uuid;
+begin
+  delete from public.room_members where room_id = rid and user_id = u;
+  delete from public.room_keys where room_id = rid and user_id = u;
+  update public.rooms set speakers = array_remove(speakers, u), editors = array_remove(editors, u), need_rotate = true where id = rid returning * into r;
+  if r.owner = u then
+    select user_id into nxt from public.room_members where room_id = rid order by joined_at limit 1;
+    update public.rooms set owner = nxt, speakers = case when type = 'board' and nxt is not null and not (nxt = any (speakers)) then speakers || nxt else speakers end where id = rid;
+    if nxt is not null then perform public.sys(rid, public.uname(nxt) || 'が新しい管理者になりました'); end if;
+  end if;
+  if not exists (select 1 from public.room_members where room_id = rid) then delete from public.rooms where id = rid; end if;
+end $$;
+
+create or replace function public.leave_room(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); rid uuid := (p ->> 'room')::uuid; t text;
+begin
+  select type into t from public.rooms where id = rid for update;
+  if t is null or t = 'dm' or not public.is_member(rid, me) then raise exception '退会できません'; end if;
+  perform public.sys(rid, public.uname(me) || 'が退会しました');
+  perform public.drop_member(rid, me);
+end $$;
+
+create or replace function public.ban_member(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); rid uuid := (p ->> 'room')::uuid; u uuid := (p ->> 'user')::uuid; r public.rooms;
+begin
+  select * into r from public.rooms where id = rid for update;
+  if r.id is null or r.type = 'dm' or r.owner <> me or u = me or not public.is_member(rid, u) then raise exception '追放できません'; end if;
+  perform public.sys(rid, public.uname(me) || 'が' || public.uname(u) || 'を' || public.kind_label(r.type) || 'から追放しました');
+  perform public.drop_member(rid, u);
+  update public.rooms set banned = array_append(array_remove(banned, u), u) where id = rid;
+end $$;
+
+create or replace function public.unban_member(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); rid uuid := (p ->> 'room')::uuid;
+begin
+  update public.rooms set banned = array_remove(banned, (p ->> 'user')::uuid) where id = rid and owner = me;
+  if not found then raise exception '解除できません'; end if;
+end $$;
+
+-- 鍵の作り直し：新しい世代の鍵を、今のメンバー全員分そろえて登録する
+create or replace function public.rotate_key(p jsonb) returns int
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); rid uuid := (p ->> 'room')::uuid; r public.rooms; ep int := (p ->> 'epoch')::int; u uuid;
+begin
+  select * into r from public.rooms where id = rid for update;
+  if r.id is null or not public.is_member(rid, me) then raise exception '鍵を更新できません'; end if;
+  if ep <> r.epoch + 1 then raise exception 'KEY_CONFLICT'; end if;
+  for u in select user_id from public.room_members where room_id = rid loop
+    if p -> 'keys' ->> u::text is null then raise exception 'KEY_MISSING'; end if;
+    insert into public.room_keys (room_id, epoch, user_id, entry) values (rid, ep, u, p -> 'keys' -> u::text);
+  end loop;
+  update public.rooms set epoch = ep, need_rotate = false where id = rid;
+  return ep;
+end $$;
+
+create or replace function public.rename_room(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); rid uuid := (p ->> 'room')::uuid; nm text := trim(p ->> 'name'); r public.rooms;
+begin
+  select * into r from public.rooms where id = rid for update;
+  if r.id is null or r.type = 'dm' or not public.is_member(rid, me) or not (r.owner = me or me = any (r.editors)) then raise exception '名前を変更できません'; end if;
+  if nm = '' or char_length(nm) > 20 then raise exception '名前は1〜20文字にしてください'; end if;
+  if nm = r.name then return; end if;
+  update public.rooms set name = nm where id = rid;
+  perform public.sys(rid, public.uname(me) || 'が' || public.kind_label(r.type) || '名を「' || nm || '」に変更しました');
+end $$;
+
+create or replace function public.set_role(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); rid uuid := (p ->> 'room')::uuid; u uuid := (p ->> 'user')::uuid; role text := p ->> 'role'; r public.rooms;
+begin
+  select * into r from public.rooms where id = rid for update;
+  if r.id is null or r.owner <> me or u = me or not public.is_member(rid, u) then raise exception '変更できません'; end if;
+  if role = 'speaker' and r.type = 'board' then
+    update public.rooms set speakers = case when (p ->> 'on')::boolean then array_append(array_remove(speakers, u), u) else array_remove(speakers, u) end where id = rid;
+    perform public.sys(rid, public.uname(me) || 'が' || public.uname(u) || 'を発言できる人' || case when (p ->> 'on')::boolean then 'に追加しました' else 'から外しました' end);
+  elsif role = 'editor' and r.type <> 'dm' then
+    update public.rooms set editors = case when (p ->> 'on')::boolean then array_append(array_remove(editors, u), u) else array_remove(editors, u) end where id = rid;
+    perform public.sys(rid, public.uname(me) || 'が' || public.uname(u) || 'を' || public.kind_label(r.type) || '名を変更できる人' || case when (p ->> 'on')::boolean then 'に追加しました' else 'から外しました' end);
+  else
+    raise exception '変更できません';
+  end if;
+end $$;
+
+-- ---------- メッセージ ----------
+create or replace function public.send_message(p jsonb) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); rid uuid := (p ->> 'room')::uuid; r public.rooms; t timestamptz;
+begin
+  select * into r from public.rooms where id = rid;
+  if r.id is null or not public.is_member(rid, me) then raise exception 'このトークには送信できません'; end if;
+  if r.type = 'board' and not (me = any (r.speakers)) then raise exception 'この掲示板では発言できません'; end if;
+  if r.need_rotate or (p ->> 'ep')::int <> r.epoch then raise exception 'KEY_ROTATE'; end if;
+  if jsonb_typeof(p -> 'enc') <> 'object' or char_length(p -> 'enc' ->> 'ct') > 40000 then raise exception 'メッセージが長すぎます'; end if;
+  if p ->> 'reply_to' is not null and not exists (select 1 from public.messages where id = (p ->> 'reply_to')::bigint and room_id = rid) then raise exception 'リプライ先が見つかりません'; end if;
+  insert into public.messages (id, room_id, kind, sender, ep, enc, no_reply, reply_to)
+    values ((p ->> 'id')::bigint, rid, 'user', me, r.epoch, p -> 'enc', coalesce((p ->> 'no_reply')::boolean, false), (p ->> 'reply_to')::bigint)
+    returning ts into t;
+  return public.ms(t);
+end $$;
+
+create or replace function public.edit_message(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); m public.messages; r public.rooms;
+begin
+  select * into m from public.messages where id = (p ->> 'id')::bigint for update;
+  if m.id is null or m.sender <> me or m.kind <> 'user' or m.unsent then raise exception '編集できません'; end if;
+  if now() - m.ts > interval '30 minutes' then raise exception '送信から30分を過ぎたため編集できません'; end if;
+  select * into r from public.rooms where id = m.room_id;
+  if not public.is_member(m.room_id, me) or (r.type = 'board' and not (me = any (r.speakers))) then raise exception '編集できません'; end if;
+  if jsonb_array_length(m.history) <> (p ->> 'h')::int then raise exception 'EDIT_CONFLICT'; end if;
+  update public.messages set
+    history = history || jsonb_build_array(jsonb_build_object('ts', public.ms(coalesce(edited_at, ts)), 'enc', p -> 'hist')),
+    enc = p -> 'enc', edited_at = now()
+  where id = m.id;
+end $$;
+
+create or replace function public.unsend_message(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.messages set unsent = true, enc = null, history = '[]'
+  where id = (p ->> 'id')::bigint and sender = public.me() and kind = 'user';
+  if not found then raise exception '送信取り消しできません'; end if;
+end $$;
+
+create or replace function public.mark_read(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.room_members set last_read = now() where room_id = (p ->> 'room')::uuid and user_id = public.me();
+end $$;
+
+-- ---------- 通知（アプリを閉じていても届く） ----------
+create or replace function public.save_push(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  insert into public.push_subs (endpoint, user_id, p256dh, auth) values (p ->> 'endpoint', me, p ->> 'p256dh', p ->> 'auth')
+  on conflict (endpoint) do update set user_id = me, p256dh = excluded.p256dh, auth = excluded.auth, created_at = now();
+end $$;
+
+create or replace function public.delete_push(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.push_subs where endpoint = p ->> 'endpoint' and user_id = public.me();
+end $$;
+
+-- 送ったばかりの自分のメッセージについて、1回だけ通知先を返す（本文は暗号化されているので送らない）
+create or replace function public.push_targets(p jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); m public.messages; r public.rooms;
+begin
+  select * into m from public.messages where id = (p ->> 'id')::bigint for update;
+  if m.id is null or m.sender <> me or m.kind <> 'user' then raise exception '通知できません'; end if;
+  if m.notified or now() - m.ts > interval '2 minutes' then return jsonb_build_object('subs', '[]'::jsonb); end if;
+  update public.messages set notified = true where id = m.id;
+  select * into r from public.rooms where id = m.room_id;
+  return jsonb_build_object(
+    'title', case when r.type = 'dm' then public.uname(me) else r.name end,
+    'body', case when r.type = 'dm' then '新しいメッセージがあります' else public.uname(me) || 'さんからメッセージがあります' end,
+    'room', r.id,
+    'subs', coalesce((select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
+                      from public.push_subs s join public.room_members rm on rm.user_id = s.user_id
+                      where rm.room_id = r.id and s.user_id <> me), '[]'));
+end $$;
+
+-- 届かなくなった端末（ブラウザ側で通知を解除した等）を消す
+create or replace function public.push_gone(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); m public.messages;
+begin
+  select * into m from public.messages where id = (p ->> 'id')::bigint;
+  if m.id is null or m.sender <> me or now() - m.ts > interval '10 minutes' then return; end if;
+  delete from public.push_subs s
+  where s.endpoint in (select jsonb_array_elements_text(p -> 'endpoints'))
+    and exists (select 1 from public.room_members rm where rm.room_id = m.room_id and rm.user_id = s.user_id);
+end $$;
+
+-- ---------- 権限：ログインした人だけが関数を呼べる ----------
+do $$
+declare f text;
+begin
+  foreach f in array array['register','set_private','save_profile','find_user','add_friend','remove_friend','bootstrap','create_room','open_dm','invite',
+                           'leave_room','ban_member','unban_member','rotate_key','rename_room','set_role','send_message','edit_message','unsend_message','mark_read',
+                           'save_push','delete_push','push_targets','push_gone'] loop
+    execute format('revoke all on function public.%I(jsonb) from public', f);
+    if exists (select 1 from pg_roles where rolname = 'anon') then execute format('revoke all on function public.%I(jsonb) from anon', f); end if;
+    if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('grant execute on function public.%I(jsonb) to authenticated', f); end if;
+  end loop;
+end $$;
+-- 内部用の関数は外から呼べないようにする
+do $$
+declare f text;
+begin
+  foreach f in array array['sys(uuid,text)','drop_member(uuid,uuid)'] loop
+    execute 'revoke all on function public.' || f || ' from public';
+    if exists (select 1 from pg_roles where rolname = 'anon') then execute 'revoke all on function public.' || f || ' from anon'; end if;
+    if exists (select 1 from pg_roles where rolname = 'authenticated') then execute 'revoke all on function public.' || f || ' from authenticated'; end if;
+  end loop;
+end $$;
+
+-- 念のため、テーブルへの直接の書き込み権限も外しておく（RLS と二重の守り）
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    revoke insert, update, delete, truncate on all tables in schema public from authenticated;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on all tables in schema public from anon;
+  end if;
+end $$;
+
+-- ---------- リアルタイム更新の対象 ----------
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    begin alter publication supabase_realtime add table public.messages;     exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.rooms;        exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.room_members; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.room_keys;    exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.friends;      exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.profiles;     exception when duplicate_object then null; end;
+  end if;
+end $$;

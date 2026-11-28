@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>通知用の鍵を作る</title>
+<style>
+  body{margin:0;font:16px/1.6 system-ui,sans-serif;background:#f3f5f7;color:#17202a}
+  main{max-width:720px;margin:0 auto;padding:28px 16px 48px}
+  h1{font-size:26px;margin:0 0 8px}
+  p{margin:8px 0}
+  .box{background:#fff;border:1px solid #e3e7eb;border-radius:14px;padding:14px 16px;margin:14px 0}
+  .box b{display:block;margin-bottom:4px}
+  code{display:block;word-break:break-all;background:#f2f4f6;border-radius:8px;padding:8px 10px;font-size:14px}
+  button{font:inherit;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid #c9d1d9;background:#fff;cursor:pointer;margin-top:8px}
+  button.primary{background:#06c755;border-color:#06c755;color:#fff;font-weight:700}
+  .warn{color:#b42318}
+</style>
+</head>
+<body>
+<main>
+  <h1>通知用の鍵（VAPID）を作る</h1>
+  <p>アプリを閉じていても届く通知を送るための鍵を、このブラウザの中で作ります。作った鍵はどこにも送信されません。</p>
+  <button class="primary" id="gen" type="button">鍵を作る</button>
+  <div id="out" hidden>
+    <div class="box"><b>公開鍵（VAPID_PUBLIC_KEY）</b>config.js の <code style="display:inline">vapidPublicKey</code> と、Supabase の Edge Functions の Secrets の両方に入れます。<code id="pub"></code><button type="button" data-copy="pub">コピー</button></div>
+    <div class="box"><b>秘密鍵（VAPID_PRIVATE_KEY）</b><span class="warn">Supabase の Edge Functions の Secrets にだけ入れます。config.js や GitHub には絶対に書かないでください。</span><code id="priv"></code><button type="button" data-copy="priv">コピー</button></div>
+    <p>鍵を作り直すと、それまでに通知をオンにした端末にはもう届かなくなります（各端末で通知をオンにし直す必要があります）。</p>
+  </div>
+</main>
+<script>
+{
+  const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  document.getElementById('gen').addEventListener('click', async () => {
+    const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    document.getElementById('pub').textContent = b64u(await crypto.subtle.exportKey('raw', kp.publicKey));
+    document.getElementById('priv').textContent = (await crypto.subtle.exportKey('jwk', kp.privateKey)).d;
+    document.getElementById('out').hidden = false;
+  });
+  document.addEventListener('click', async e => {
+    const id = e.target.dataset && e.target.dataset.copy; if (!id) return;
+    try { await navigator.clipboard.writeText(document.getElementById(id).textContent); e.target.textContent = 'コピーしました'; }
+    catch (err) { e.target.textContent = 'コピーできませんでした（選択してコピーしてください）'; }
+  });
+}
+</script>
+</body>
+</html>
