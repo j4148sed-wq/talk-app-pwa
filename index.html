@@ -275,6 +275,8 @@ body.server .phones{grid-template-columns:minmax(0,1fr)}
 }
 .mlist .ban{border:1px solid var(--red);color:var(--red);background:none;border-radius:999px;font-size:12px;padding:0 10px;min-height:32px}
 .hidelist{list-style:none;margin:4px 0;padding:0}
+.steps{margin:8px 0;padding-left:1.4em;font-size:14px;line-height:1.6}
+.steps li{margin:4px 0}
 .card .btnrow .primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 .hidelist li{display:flex;align-items:center;gap:10px;padding:6px 4px;border-top:1px solid var(--line);font-size:14px}
 .hidelist li span{flex:1}
@@ -512,7 +514,7 @@ function pinsFor(rid, u) {
    ・各ユーザー：ECDH P-256 の鍵ペア。秘密鍵はパスワード由来の鍵で AES-GCM 暗号化して保存
    ・各トーク：AES-GCM 256bit のトーク鍵。メンバーごとに ECDH で包んで（AES-KW）配る
    ・各メッセージ：トーク鍵で AES-GCM 暗号化。トークIDとメッセージIDを追加認証データに含め、入れ替えを防ぐ */
-const PBKDF2_ITER = 600000, IDLE_LIMIT = 10 * MIN, LOCK_AFTER = 5;
+const PBKDF2_ITER = 600000, KEEP_LOGIN = 30 * DAY, LOCK_AFTER = 5;
 const enc8 = new TextEncoder(), dec8 = new TextDecoder();
 const b64 = buf => { const a = new Uint8Array(buf); let s = ''; for (let k = 0; k < a.length; k++) s += String.fromCharCode(a[k]); return btoa(s); };
 const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
@@ -681,6 +683,10 @@ async function dbSet(k, v) {
   try { const d = await db(); await new Promise((res, rej) => { const t = d.transaction(ST, 'readwrite'); t.objectStore(ST).put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); return true; }
   catch (e) { return false; }
 }
+async function dbDel(k) {
+  try { const d = await db(); await new Promise((res, rej) => { const t = d.transaction(ST, 'readwrite'); t.objectStore(ST).delete(k); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+  catch (e) { /* 何もしない */ }
+}
 async function dbClear() {
   try { const d = await db(); await new Promise((res, rej) => { const t = d.transaction(ST, 'readwrite'); t.objectStore(ST).clear(); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
   catch (e) { /* 保存できない環境では何もしない */ }
@@ -705,7 +711,7 @@ function saveSoon() {
 let sb = null, ME = null, rtChan = null, refreshTimer = null, refreshing = null, refreshAgain = false, pollTimer = null, lastTypingSent = 0;
 const typingChans = new Map();
 const emailFor = h => String(h).toLowerCase() + '@' + (CFG.emailDomain || 'example.com'); // ログイン用の内部アドレス（メールは送られない）
-function initServer() { sb = window.supabase.createClient(CFG.supabaseUrl, CFG_KEY, { auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false } }); }
+function initServer() { sb = window.supabase.createClient(CFG.supabaseUrl, CFG_KEY, { auth: { persistSession: true, storageKey: 'talkapp-auth', autoRefreshToken: true, detectSessionInUrl: false } }); }
 async function rpc(name, p = {}) {
   const { data, error } = await sb.rpc(name, { p });
   if (error) throw new Error(error.message || '通信に失敗しました');
@@ -847,10 +853,31 @@ async function swReg() {
   if (!('serviceWorker' in navigator)) return null;
   try { return await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 3000))]); } catch (e) { return null; }
 }
+// ログイン直後の案内：通知がまだオフなら「オンにしますか？」、iPhoneのSafariで開いていたら「ホーム画面に追加」の方法
+async function maybeAskPush(i) {
+  const u = P[i].user, per = u && S.per[u];
+  if (!PUSH || !per || per.pushNever || Date.now() - (per.pushAskAt || 0) < 7 * DAY) return;
+  const st = await pushState();
+  if (P[i].user !== u || !$('sheet' + i).hidden) return; // ほかの画面を開いている間は出さない
+  const later = `<div class="btnrow"><button type="button" data-do="pushlater">あとで</button>${st.install ? '' : '<button type="button" class="primary" data-do="pushyes">オンにする</button>'}</div>
+    <button type="button" class="linkbtn" data-do="pushnever">今後この案内を表示しない</button>`;
+  if (st.install) {
+    showSheet(i, `<h3>ホーム画面に追加すると、通知を受け取れます</h3>
+      <p>iPhone・iPadでは、Safariで開いたままだと通知を受け取れません。次の手順でアプリとして追加してください（iOS 16.4以降）。</p>
+      <ol class="steps"><li>画面の下（iPadは上）にある<b>共有ボタン</b>（四角から上向きの矢印）を押す</li>
+        <li>メニューを下にスクロールして<b>「ホーム画面に追加」</b>を選ぶ</li>
+        <li>右上の<b>「追加」</b>を押す</li>
+        <li>ホーム画面に増えた<b>「トーク」のアイコン</b>から開いてログインすると、通知をオンにする案内が出ます</li></ol>${later}`);
+  } else if (st.can && !st.on && Notification.permission === 'default') {
+    showSheet(i, `<h3>通知をオンにしますか？</h3>
+      <p>アプリを閉じていても、新しいメッセージが届いたときにお知らせします。通知には送った人とトーク名だけが表示され、メッセージの本文は表示されません。</p>
+      <p>このあと表示される確認で「許可」を選んでください。</p>${later}`);
+  }
+}
 async function pushState() {
   if (!PUSH) return { msg: '通知は、管理者がサーバーの通知設定をすると使えるようになります。' };
   if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) {
-    return { msg: isIOS() && !standalone() ? 'iPhone・iPadでは、ホーム画面に追加したアプリから設定できます（iOS 16.4以降）。' : 'このブラウザは通知に対応していません。' };
+    return isIOS() && !standalone() ? { install: true, msg: 'iPhone・iPadでは、ホーム画面に追加したアプリから設定できます（iOS 16.4以降）。' } : { msg: 'このブラウザは通知に対応していません。' };
   }
   if (Notification.permission === 'denied') return { msg: '通知がブロックされています。端末やブラウザの設定で、このアプリの通知を許可してください。' };
   const reg = await swReg();
@@ -1220,7 +1247,7 @@ function openSettings(i) {
     ${s.hidden.size ? `<h4>非表示のトーク</h4><ul class="hidelist">${[...s.hidden.keys()].map(rid => room(rid)).filter(Boolean).map(r => `<li>${roomAv(r, u, 'av sm')}<span>${esc(roomName(r, u))}</span><button type="button" class="mini" data-unhide="${esc(r.id)}">再表示</button></li>`).join('')}</ul>` : ''}
     ${SERVER ? `<h4>通知</h4><div id="pushbox${i}"><p class="hint">確認しています…</p></div>` : ''}
     <h4>セキュリティ</h4>
-    <p class="hint">2段階認証：${S.users[u].totp ? 'オン' : 'オフ'}。10分間操作がないと自動でログアウトします。</p>
+    <p class="hint">2段階認証：${S.users[u].totp ? 'オン' : 'オフ'}。この端末ではログインしたままになります（自分でログアウトするか、1か月使わなかったときにログアウトします）。</p>
     <div class="btnrow"><button type="button" data-do="2fa">2段階認証を${S.users[u].totp ? 'オフにする' : '設定する'}</button><button type="button" data-do="chpw">パスワードを変更</button></div>
     <div class="btnrow"><button type="button" class="danger" data-do="logout">ログアウト</button></div>${closeBtn}`);
 }
@@ -1603,6 +1630,9 @@ function doMisc(i, d) {
   if (d === 'logout') return (async () => { await unbindPush(); logout(i, 'ログアウトしました'); })();
   if (d === 'pushon') return enablePush(i);
   if (d === 'pushoff') return disablePush(i);
+  if (d === 'pushyes') { closeSheet(i); return enablePush(i); }
+  if (d === 'pushlater') { if (S.per[u]) S.per[u].pushAskAt = Date.now(); saveSoon(); return closeSheet(i); }
+  if (d === 'pushnever') { if (S.per[u]) S.per[u].pushNever = true; saveSoon(); closeSheet(i); return toast(i, 'あとで設定（歯車）→「通知」からオンにできます'); }
   if (d === 'cancel2fa') { if (SERVER && P[i].pending2fa) sb.auth.signOut().catch(() => {}); P[i].pending2fa = null; showLoginStep(i, false); return; }
   if (d === 'toreg') { showStep(i, 'reg'); return; }
   if (d === 'tologin') { showStep(i, 'login'); return; }
@@ -1754,6 +1784,7 @@ async function finishServerLogin(i, wrapKey, key) {
   S.users[ME].totp = ((fl && fl.totp) || []).some(x => x.status === 'verified') ? 'on' : '';
   await finishLogin(i, ME, wrapKey, key);
   startRealtime(); syncTypingChannels(); syncPush();
+  setTimeout(() => maybeAskPush(i), 900);
 }
 async function do2fa(i, f) {
   const pd = P[i].pending2fa, err = $('terr' + i); if (!pd) return showLoginStep(i, false);
@@ -1790,12 +1821,14 @@ async function finishLogin(i, u, wrapKey, key) {
   delete AUTH[key];
   SESS[u] = { priv, roomKeys: new Map(), dec: new Map() };
   P[i] = newPhone(u); P[i].active = Date.now();
+  saveDevice(i);
   resetComposer(i); showLoginStep(i, false); $('login' + i).querySelector('.lform').reset(); $('lerr' + i).textContent = '';
   render(); await syncDecrypt();
   toast(i, uname(u) + 'としてログインしました');
 }
 function logout(i, why) {
   const u = P[i].user; if (!u) return;
+  forgetDevice(i); // この端末に保存したログイン状態と鍵も消す
   setTyping(u, null); closeSheet(i);
   delete SESS[u]; // 秘密鍵・トーク鍵・復号した本文を端末から消す
   if (SERVER) {
@@ -1805,6 +1838,57 @@ function logout(i, why) {
   }
   P[i] = newPhone(null); resetComposer(i); render();
   $('lerr' + i).textContent = why || '';
+}
+
+
+/* ---------- ログイン状態の保持 ----------
+   ログインすると、秘密鍵を「取り出し不可」の鍵のままこの端末（IndexedDB）に保存し、次に開いたときもログインしたままにする。
+   自分でログアウトしたとき、または1か月使わなかったときに消える。鍵は暗号の計算に使えるだけで、中身を読み出すことはできない。 */
+const devKey = i => SERVER ? 'dev:server' : 'dev:local:' + i;
+const devSavedAt = [0, 0];
+function saveDevice(i) {
+  const u = P[i] && P[i].user; if (!u || !SESS[u]) return;
+  devSavedAt[i] = Date.now();
+  dbSet(devKey(i), { user: u, priv: SESS[u].priv, last: Date.now() });
+}
+function forgetDevice(i) { devSavedAt[i] = 0; dbDel(devKey(i)); }
+async function restoreDevice(i) {
+  const d = await dbGet(devKey(i));
+  if (!d || !d.user || !d.priv) return false;
+  if (Date.now() - (d.last || 0) > KEEP_LOGIN) { // 1か月以上使われていない
+    forgetDevice(i);
+    if (SERVER) { try { const { data } = await sb.auth.getSession(); if (data && data.session) await unbindPush(); } catch (e) { /* 何もしない */ } await sb.auth.signOut().catch(() => {}); }
+    $('lerr' + i).textContent = '1か月以上使われていなかったため、ログアウトしました。もう一度ログインしてください';
+    return false;
+  }
+  if (SERVER) {
+    try {
+      const { data } = await sb.auth.getSession(), ses = data && data.session;
+      if (!ses || ses.user.id !== d.user) { forgetDevice(i); return false; }
+      const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal && aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') { forgetDevice(i); await sb.auth.signOut().catch(() => {}); return false; }
+      const b = await rpc('bootstrap');
+      if (!b.private || b.me !== d.user) { forgetDevice(i); return false; }
+      ME = b.me;
+      const prefs = await dbGet('prefs:' + ME);
+      if (prefs) { try { const o = unpack(prefs); S.per[ME] = o.per; S.dismissed[ME] = o.dismissed; S.seenBday[ME] = o.seenBday; } catch (e) { /* 壊れた設定は捨てる */ } }
+      applyBoot(b);
+      const { data: fl } = await sb.auth.mfa.listFactors();
+      S.users[ME].totp = ((fl && fl.totp) || []).some(x => x.status === 'verified') ? 'on' : '';
+      SESS[ME] = { priv: d.priv, roomKeys: new Map(), dec: new Map() };
+      P[i] = newPhone(ME); P[i].active = Date.now(); resetComposer(i); saveDevice(i);
+      startRealtime(); syncTypingChannels(); syncPush();
+      return true;
+    } catch (e) {
+      // 通信できないときは、保存したログイン状態を残したままログイン画面を出す（次に開いたときにまた試す）
+      if (!/ログイン|JWT|2段階/.test(String(e && e.message))) { $('lerr' + i).textContent = 'サーバーにつながりませんでした。通信環境を確認して、もう一度開いてください'; return false; }
+      forgetDevice(i); return false;
+    }
+  }
+  if (!S.users[d.user] || P.some(q => q.user === d.user)) { forgetDevice(i); return false; }
+  SESS[d.user] = { priv: d.priv, roomKeys: new Map(), dec: new Map() };
+  P[i] = newPhone(d.user); P[i].active = Date.now(); resetComposer(i); saveDevice(i);
+  return true;
 }
 
 /* 新規登録 */
@@ -2276,9 +2360,13 @@ async function wipeAll() {
   render();
 }
 
-// 操作した時刻を記録し、10分間操作がなければ自動でログアウト
-['pointerdown', 'keydown', 'input'].forEach(t => phones.addEventListener(t, e => { const ph = e.target.closest?.('.phone'); if (ph) P[+ph.dataset.i].active = Date.now(); }, true));
-setInterval(() => P.forEach((p, i) => { if (p.user && Date.now() - (p.active || 0) > IDLE_LIMIT) logout(i, '10分間操作がなかったため、安全のためログアウトしました'); }), 5000);
+// 使った時刻を記録する（1か月使われなかったらログアウトするため。保存は1分に1回まで）
+['pointerdown', 'keydown', 'input'].forEach(t => phones.addEventListener(t, e => {
+  const ph = e.target.closest?.('.phone'); if (!ph) return;
+  const i = +ph.dataset.i; P[i].active = Date.now();
+  if (P[i].user && Date.now() - devSavedAt[i] > MIN) saveDevice(i);
+}, true));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && P) P.forEach((p, i) => { if (p.user) saveDevice(i); }); });
 
 (async () => {
   if (!window.crypto || !crypto.subtle) { $('boot').textContent = 'このブラウザでは暗号機能を使えないため起動できません（https で開いてください）。'; return; }
@@ -2293,10 +2381,14 @@ setInterval(() => P.forEach((p, i) => { if (p.user && Date.now() - (p.active || 
     refreshIds(); IDS.forEach(ensureUser);
   }
   P = [newPhone(null), newPhone(null)];
+  // 前回ログインしたままなら、そのまま続ける
+  let resumed = false;
+  for (const i of SERVER ? [0] : [0, 1]) { try { if (await restoreDevice(i)) resumed = true; } catch (e) { /* ログイン画面から始める */ } }
   booted = true;
   [0, 1].forEach(i => { $('log' + i).dataset.stick = '1'; });
   render();
   $('boot').hidden = true;
+  if (resumed) { await syncDecrypt(); if (SERVER) setTimeout(() => maybeAskPush(0), 900); }
 })();
 }
 </script>
