@@ -932,7 +932,15 @@ async function disablePush(i) {
 // ログインしたら、この端末の宛先を今のアカウントに結び付け直す（通知を許可済みのときだけ）
 async function syncPush() {
   if (!PUSH || !('Notification' in window) || Notification.permission !== 'granted') return;
-  try { const reg = await swReg(), sub = reg && await reg.pushManager.getSubscription(); if (sub && sameKey(sub)) await savePushSub(sub); } catch (e) { /* 通知の再登録に失敗しても使える */ }
+  try {
+    const reg = await swReg(); let sub = reg && await reg.pushManager.getSubscription(); if (!sub) return;
+    if (!sameKey(sub)) { // 通知用の鍵が作り直されていたら、確認なしで新しい鍵に登録し直す（通知はすでに許可済み）
+      await rpc('delete_push', { endpoint: sub.endpoint }).catch(() => {});
+      await sub.unsubscribe();
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(CFG.vapidPublicKey) });
+    }
+    await savePushSub(sub);
+  } catch (e) { /* 通知の再登録に失敗しても使える（設定画面からオンにし直せる） */ }
 }
 // 自分でログアウトしたら、この端末にはもう通知しない（自動ログアウトのときは通知を続ける）
 async function unbindPush() {
