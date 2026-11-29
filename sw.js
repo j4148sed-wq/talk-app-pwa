@@ -2,7 +2,7 @@
    ・アプリ本体とアイコンをインストール時に保存し、電波がなくても起動できるようにする
    ・外部ライブラリとフォントは、初回に読み込んだものを保存して再利用する
    アプリを更新したら、VERSION の数字を上げてください（古い保存データが入れ替わります） */
-const VERSION = 'v7';
+const VERSION = 'v9';
 const APP_CACHE = 'talk-app-' + VERSION;
 const CDN_CACHE = 'talk-cdn-' + VERSION;
 const APP_FILES = [
@@ -90,6 +90,7 @@ self.addEventListener('notificationclick', event => {
     for (const c of wins) {
       if ('focus' in c) { c.postMessage({ type: 'open-room', room }); return c.focus(); }
     }
-    return self.clients.openWindow('./');
+    // アプリが閉じていたら、開くトークをURLで伝えて起動する
+    return self.clients.openWindow(room ? './?room=' + encodeURIComponent(room) : './');
   })());
 });

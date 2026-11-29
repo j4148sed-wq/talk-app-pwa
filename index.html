@@ -190,6 +190,14 @@ form.comp .send:disabled{opacity:.4;cursor:default}
 .homebody{flex:1;overflow-y:auto;padding:12px 14px 20px}
 .homebody h4{font-size:13px;color:var(--sub);margin:20px 2px 4px;font-weight:500}
 .hcard{display:flex;gap:14px;align-items:center;padding:14px;border-radius:18px;background:var(--soft)}
+/* パソコンなど広い画面のホーム：左半分にプロフィール、右半分にボタン */
+@media(min-width:900px){
+  html.fit .htop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
+  html.fit .htop .hcard{height:100%}
+  html.fit .htop .hright{flex-direction:column;justify-content:center;margin:0;gap:10px}
+  html.fit .htop .hright button{flex:none;min-height:52px;font-size:16px}
+}
+.qr .mini{margin-top:2px}
 .av.big{width:72px;height:72px;font-size:28px}
 .hinfo{display:flex;flex-direction:column;min-width:0}
 .fld input[type=date]{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:0 12px;min-height:44px}
@@ -262,7 +270,7 @@ body.server .phones{grid-template-columns:minmax(0,1fr)}
 .sec svg{width:14px;height:14px;fill:currentColor}
 /* アプリとして使うとき（ホーム画面から起動・サーバー版）は、画面いっぱいに表示し、画面全体は上下に動かさない */
 html.fit,html.fit body{height:100%;overflow:hidden;overscroll-behavior:none}
-html.fit body{position:fixed;left:0;right:0;top:var(--app-top,0px);height:var(--app-h,100dvh);width:100%}
+html.fit body{position:fixed;left:0;right:0;top:0;height:var(--app-h,100dvh);width:100%}
 html.fit .rows,html.fit .log,html.fit .homebody,html.fit .lgwrap,html.fit .sheet,html.fit .card,html.fit .pins{overscroll-behavior:contain}
 html.fit header.top{display:none}
 html.fit .tabs{display:flex;margin:0;max-width:none;padding:calc(env(safe-area-inset-top) + 6px) 8px 6px;background:var(--bg)}
@@ -870,20 +878,38 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 const fitMode = () => standalone() || SERVER;
 const wideMQ = matchMedia('(min-width: 900px)');
 const splitView = () => fitMode() && wideMQ.matches;
+let fitRaf = 0, fitLastH = 0;
 function fitViewport() {
   const html = document.documentElement;
   html.classList.toggle('fit', fitMode());
   if (!fitMode()) return;
-  const vv = window.visualViewport;
-  // キーボードが出ても画面全体がずれないよう、見えている範囲の高さと位置に合わせる
-  html.style.setProperty('--app-h', Math.round(vv ? vv.height : innerHeight) + 'px');
-  html.style.setProperty('--app-top', Math.round(vv ? vv.offsetTop : 0) + 'px');
-  if (scrollY) scrollTo(0, 0);
+  // 揺れないように、1フレームに1回だけ、高さが本当に変わったときだけ合わせる
+  cancelAnimationFrame(fitRaf);
+  fitRaf = requestAnimationFrame(() => {
+    const vv = window.visualViewport;
+    const h = Math.round(vv ? vv.height : innerHeight);
+    if (Math.abs(h - fitLastH) > 1) { fitLastH = h; html.style.setProperty('--app-h', h + 'px'); }
+    // 画面全体は動かさない（iPhoneがキーボードに合わせて画面をずらしたら元に戻す）
+    if (scrollX || scrollY) scrollTo(0, 0);
+  });
 }
 fitViewport();
-if (window.visualViewport) { visualViewport.addEventListener('resize', fitViewport); visualViewport.addEventListener('scroll', fitViewport); }
+if (window.visualViewport) visualViewport.addEventListener('resize', fitViewport);
+addEventListener('scroll', () => { if (fitMode() && (scrollX || scrollY)) scrollTo(0, 0); }, { passive: true });
 addEventListener('resize', fitViewport);
 addEventListener('orientationchange', () => setTimeout(fitViewport, 300));
+// 入力欄を押したら、キーボードが出たあとで、その入力欄が見えるように入れ物の中だけをスクロールする
+document.addEventListener('focusin', e => {
+  const el = e.target;
+  if (el.dataset && el.dataset.selectall) setTimeout(() => el.select(), 0);
+  if (!fitMode() || !el.matches || !el.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea')) return;
+  const box = el.closest('.card,.lgwrap,.homebody'); if (!box) return;
+  setTimeout(() => {
+    if (document.activeElement !== el) return;
+    const br = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+    if (r.top < br.top + 8 || r.bottom > br.bottom - 8) box.scrollTop += r.top - br.top - (br.height - r.height) / 2;
+  }, 350);
+});
 wideMQ.addEventListener('change', () => render());
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 async function swReg() {
@@ -984,10 +1010,28 @@ function notifyPush(id) {
   try { const r = sb.functions.invoke('notify', { body: { id }, headers: { apikey: CFG_KEY } }); if (r && r.catch) r.catch(() => {}); } catch (e) { /* 通知が送れなくてもメッセージは届いている */ }
 }
 // 通知をタップして開いたとき、そのトークを開く
+// 開くのを待っているトーク（通知から）と招待（URLから）。ログインとデータの読み込みが終わってから開く
+let pendingRoom = null, pendingInvite = null;
+try {
+  const q = new URLSearchParams(location.search);
+  if (q.get('room')) pendingRoom = { id: q.get('room'), until: Date.now() + 2 * 60000 };
+  if (q.get('invite') && /^[0-9a-f]{32}$/i.test(q.get('invite'))) pendingInvite = q.get('invite').toLowerCase();
+  if (q.has('room') || q.has('invite') || q.has('openExternalBrowser')) history.replaceState(null, '', location.pathname + location.hash);
+} catch (e) { /* URLを読めない環境ではそのまま */ }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
   const d = e.data || {};
-  if (d.type === 'open-room' && d.room && P && P[0] && P[0].user && room(d.room)) openRoom(0, d.room);
+  if (d.type === 'open-room' && d.room) { pendingRoom = { id: d.room, until: Date.now() + 2 * 60000 }; if (SERVER && sb) refreshSoon(); checkPending(); }
 });
+let pendingBusy = false;
+function checkPending() {
+  const p = P && P[0]; if (!p || !p.user || pendingBusy) return;
+  if (pendingRoom) {
+    const r = room(pendingRoom.id);
+    if (r && r.members.includes(p.user)) { const id = pendingRoom.id; pendingRoom = null; pendingBusy = true; setTimeout(() => { pendingBusy = false; openRoom(0, id); }, 0); }
+    else if (Date.now() > pendingRoom.until) pendingRoom = null;
+  }
+  if (pendingInvite && !pendingBusy) { const t = pendingInvite; pendingInvite = null; pendingBusy = true; setTimeout(() => { pendingBusy = false; openInviteLink(0, t); }, 0); }
+}
 
 /* ---------- 画面の骨組み（入力欄は再描画しないのでフォーカスが保たれる） ---------- */
 const phones = $('phones');
@@ -1207,6 +1251,7 @@ function render() {
     if (split) { renderList(i); $('rows' + i).querySelectorAll('.row').forEach(b => b.classList.toggle('cur', b.dataset.open === p.room)); }
     $('nb' + i).textContent = noticeBadge(p.user) || '';
   });
+  checkPending();
   saveSoon();
 }
 
@@ -1530,15 +1575,83 @@ async function lookupHandle(h) {
   try { const r = await rpc('find_user', { handle: String(h).trim().replace(/^@/, '') }); if (!r) return undefined; mergeFound(r); return r.id; }
   catch (e) { return undefined; }
 }
-const qrPayload = u => 'talkapp://add?id=' + S.users[u].uid;
-const parseQr = t => { const m = String(t).match(/^talkapp:\/\/add\?id=([\w.-]+)$/); return m ? m[1] : null; };
+/* 友だち追加の招待：QRコードは30分ごとに新しくなり、URLは7日間使える（作り直すと古いものは使えなくなる） */
+const INVITE_LIFE = { qr: 30 * MIN, link: 7 * DAY };
+const INVITE_MIN_LEFT = { qr: MIN, link: HOUR };
+const localInv = new Map();   // 試用モード用：token -> { owner, kind, exp }
+const invCache = {};          // `${ユーザー}:${種類}` -> { token, exp }
+const appBase = () => location.href.replace(/[?#].*$/, '');
+const inviteUrl = t => appBase() + '?invite=' + t;
+const parseInvite = text => { const m = String(text).match(/[?&]invite=([0-9a-f]{32})(?![0-9a-z])/i); return m ? m[1].toLowerCase() : null; };
+async function getInvite(i, kind, renew, fresh) {
+  const u = P[i].user, key = u + ':' + kind, c = invCache[key], now = Date.now();
+  if (!renew && !fresh && c && c.exp - now > INVITE_MIN_LEFT[kind]) return c;
+  let r = null;
+  if (SERVER) { const d = await rpc('make_invite', { kind, renew: !!renew }); r = { token: d.token, exp: +d.expires }; }
+  else {
+    if (!renew) for (const [t, v] of localInv) if (v.owner === u && v.kind === kind && v.exp - now > INVITE_MIN_LEFT[kind]) r = { token: t, exp: v.exp };
+    if (!r) {
+      for (const [t, v] of [...localInv]) if (v.owner === u && v.kind === kind) localInv.delete(t);
+      const t = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+      r = { token: t, exp: now + INVITE_LIFE[kind] }; localInv.set(t, { owner: u, kind, exp: r.exp });
+    }
+  }
+  invCache[key] = r; return r;
+}
+// 招待から相手を調べる：ユーザーのID ／ 'expired'（期限切れ・作り直し済み） ／ null（調べられなかった）
+async function resolveInvite(token) {
+  if (SERVER) { try { const d = await rpc('use_invite', { token }); if (!d || d.expired) return 'expired'; mergeFound(d); return d.id; } catch (e) { return null; } }
+  const v = localInv.get(token); return v && v.exp > Date.now() ? v.owner : 'expired';
+}
+const untilText = t => `${md(t)} ${hm(t)}`;
+const leftText = t => { const m = Math.max(0, Math.ceil((t - Date.now()) / MIN)); return m <= 1 ? 'まもなく新しいQRコードに変わります' : `あと${m}分で新しいQRコードに変わります`; };
+const qrBusy = {};
+async function fillQr(i, renew, fresh) {
+  const box = $('qrbox' + i); if (!box || qrBusy[i]) return;
+  qrBusy[i] = true;
+  try {
+    const v = await getInvite(i, 'qr', renew, fresh); const b = $('qrbox' + i); if (!b) return;
+    b.dataset.exp = v.exp;
+    b.innerHTML = `${qrSvg(inviteUrl(v.token)) || '<p>QRコードを表示できませんでした。通信環境を確認するか、URLかID検索を使ってください。</p>'}
+      <small>あなたのQRコード（ID：${esc(S.users[P[i].user].uid)}）。相手に読み取ってもらうと友だち追加できます。</small>
+      <small id="qrleft${i}">${leftText(v.exp)}</small>
+      <button type="button" class="mini" data-qrrenew="1">今すぐ新しくする</button>`;
+    if (renew) toast(i, 'QRコードを新しくしました。前のQRコードは使えなくなりました');
+  } catch (e) { const b = $('qrbox' + i); if (b) b.innerHTML = `<p class="err">QRコードを作れませんでした：${esc(errText(e))}</p><button type="button" class="mini" data-qrrenew="1">もう一度試す</button>`; }
+  finally { qrBusy[i] = false; }
+}
+async function fillLink(i, renew) {
+  const box = $('urlbox' + i); if (!box) return;
+  try {
+    const v = await getInvite(i, 'link', renew), url = inviteUrl(v.token); const b = $('urlbox' + i); if (!b) return;
+    b.innerHTML = `<label class="fld">あなたの友だち追加URL<input type="text" readonly value="${esc(url)}" data-selectall="1"></label>
+      <p>LINEやメールで送り、相手が開いてログインすると、あなたを友だち追加できます。<br><b>${untilText(v.exp)}</b>まで使えます。</p>
+      <div class="btnrow"><button type="button" class="primary" data-copylink="${esc(url)}">コピー</button>${navigator.share ? `<button type="button" data-sharelink="${esc(url)}">送る</button>` : ''}</div>
+      <button type="button" class="linkbtn" data-linkrenew="1">URLを作り直す（今のURLは使えなくなります）</button>
+      ${SERVER ? '' : '<p class="hint">試用モードでは、この端末の中でだけ使えます。</p>'}`;
+    if (renew) toast(i, 'URLを作り直しました。前のURLは使えなくなりました');
+  } catch (e) { const b = $('urlbox' + i); if (b) b.innerHTML = `<p class="err">URLを作れませんでした：${esc(errText(e))}</p>`; }
+}
+// QRコードの残り時間の表示と、30分たったときの自動更新
+setInterval(() => [0, 1].forEach(i => {
+  const b = $('qrbox' + i); if (!b || !b.dataset.exp || $('sheet' + i).hidden) return;
+  const exp = +b.dataset.exp;
+  if (Date.now() >= exp) fillQr(i, false, true); // 30分たった：サーバーで新しいQRコードを受け取る
+  else { const el = $('qrleft' + i); if (el) el.textContent = leftText(exp); }
+}), 5000);
+async function openInviteLink(i, token) {
+  showSheet(i, `<h3>友だち追加</h3><p>友だち追加のURLから開きました。</p><div id="fres${i}" aria-live="polite"><p>確認しています…</p></div>${closeBtn}`);
+  const x = await resolveInvite(token);
+  if (x === 'expired') showFound(i, null, 'このURL（QRコード）は有効期限が切れているか、作り直されています。相手に新しいものを送ってもらってください。');
+  else showFound(i, x, x ? '' : '相手を確認できませんでした。通信環境を確認して、もう一度URLを開いてください。');
+}
 
 function renderHome(i) {
   const u = P[i].user, me = S.users[u], reqs = requestsFor(u), fr = IDS.filter(x => x !== u && isFriend(u, x));
   $('homebody' + i).innerHTML = `
-    <div class="hcard">${avHtml(u, 'av big')}<div class="hinfo"><b>${esc(me.name)}</b><span>${esc(me.bio || 'ひとことは未設定です')}</span><small>ID：${esc(me.uid)}</small><small>${me.bday ? `誕生日：${bdayText(u, false)}（${me.bdayShow ? (me.bdayYear ? '年も含めて公開中' : '月日のみ公開中') : '非公開'}）` : '誕生日：未設定'}</small></div></div>
-    ${daysToBday(u) === 0 && me.bday ? `<p class="bnote">${CAKE}<span>お誕生日おめでとうございます！</span></p>` : ''}
-    <div class="btnrow"><button type="button" data-do="myprof">プロフィールを編集</button><button type="button" class="primary" data-addfriend="1">友だち追加</button></div>
+    <div class="htop"><div class="hleft"><div class="hcard">${avHtml(u, 'av big')}<div class="hinfo"><b>${esc(me.name)}</b><span>${esc(me.bio || 'ひとことは未設定です')}</span><small>ID：${esc(me.uid)}</small><small>${me.bday ? `誕生日：${bdayText(u, false)}（${me.bdayShow ? (me.bdayYear ? '年も含めて公開中' : '月日のみ公開中') : '非公開'}）` : '誕生日：未設定'}</small></div></div>
+    ${daysToBday(u) === 0 && me.bday ? `<p class="bnote">${CAKE}<span>お誕生日おめでとうございます！</span></p>` : ''}</div>
+    <div class="hright btnrow"><button type="button" data-do="myprof">プロフィールを編集</button><button type="button" class="primary" data-addfriend="1">友だち追加</button></div></div>
     ${reqs.length ? `<h4>あなたを友だちに追加した人</h4>${reqs.map(x => `<div class="frow">${avHtml(x, 'av', true)}<span class="n">${esc(uname(x))}<small>友だちに追加しますか？</small></span><button type="button" class="mini primary" data-addfr="${x}">追加</button><button type="button" class="mini" data-rmreq="${x}">削除</button></div>`).join('')}` : ''}
     ${(() => {
       const soon = fr.filter(visibleBday).map(x => ({ x, n: daysToBday(x) })).filter(o => o.n <= 7).sort((a, b) => a.n - b.n);
@@ -1563,9 +1676,10 @@ function openAddFriend(i, mode) {
   mode = mode || 'qr';
   const seg = `<div class="seg" role="radiogroup" aria-label="追加方法">
     <label><input type="radio" name="amode" value="qr"${mode === 'qr' ? ' checked' : ''}><span>QRコード</span></label>
+    <label><input type="radio" name="amode" value="url"${mode === 'url' ? ' checked' : ''}><span>URL</span></label>
     <label><input type="radio" name="amode" value="id"${mode === 'id' ? ' checked' : ''}><span>ID検索</span></label></div>`;
-  const body = mode === 'qr' ? `
-    <div class="qr">${qrSvg(qrPayload(u)) || '<p>QRコードを表示できませんでした。通信環境を確認するか、ID検索を使ってください。</p>'}<small>あなたのQRコード（ID：${esc(S.users[u].uid)}）。相手に読み取ってもらうと友だち追加されます。</small></div>
+  const body = mode === 'url' ? `<div id="urlbox${i}"><p>URLを用意しています…</p></div>` : mode === 'qr' ? `
+    <div class="qr" id="qrbox${i}"><p>QRコードを用意しています…</p></div>
     <h4>相手のQRコードを読み取る</h4>
     <div class="btnrow"><button type="button" data-camera="1">カメラで読み取る</button><label class="filebtn2">画像から読み取る<input type="file" accept="image/*" data-qrimg="1"></label></div>
     <video class="cam" id="cam${i}" playsinline muted hidden></video>
@@ -1573,6 +1687,8 @@ function openAddFriend(i, mode) {
     : `<form class="sform" data-i="${i}"><label class="fld">友だちのID<input type="text" name="q" placeholder="例：hanako_02" autocomplete="off" autocapitalize="off"></label><div class="btnrow"><button type="submit" class="primary">検索</button></div></form>`;
   showSheet(i, `<h3>友だち追加</h3>${seg}${body}<div id="fres${i}" aria-live="polite"></div>${closeBtn}`);
   if (mode === 'id') $('card' + i).querySelector('input[name=q]').focus();
+  if (mode === 'qr') fillQr(i, false);
+  if (mode === 'url') fillLink(i, false);
 }
 function showFound(i, x, msg) {
   const el = $('fres' + i); if (!el) return;
@@ -1585,9 +1701,10 @@ function showFound(i, x, msg) {
   el.innerHTML = `<div class="frow found">${avHtml(x)}<span class="n">${esc(uname(x))}<small>ID：${esc(S.users[x].uid)}</small></span>${act}</div>`;
 }
 async function handleQr(i, text) {
-  const h = parseQr(text);
-  if (!h) return showFound(i, null, 'このQRコードは友だち追加用ではありません');
-  const x = await lookupHandle(h);
+  const t = parseInvite(text);
+  if (!t) return showFound(i, null, 'このQRコードは友だち追加用ではありません');
+  const x = await resolveInvite(t);
+  if (x === 'expired') return showFound(i, null, '有効期限が切れたQRコードです。相手に新しいQRコードを表示してもらってください');
   showFound(i, x, x ? '' : 'このQRコードのユーザーは見つかりませんでした');
 }
 /* ---------- お知らせ ---------- */
@@ -2371,7 +2488,11 @@ phones.addEventListener('click', e => {
   }
   else if (d.unfriend) { S.friends[p.user].delete(d.unfriend); S.dismissed[p.user].add(d.unfriend); toast(i, `${uname(d.unfriend)}を友だちから削除しました`); render(); openProfile(i, d.unfriend); }
   else if (d.camera) startCamera(i);
-  else if (d.demoqr) { if (P[1 - i].user) handleQr(i, qrPayload(P[1 - i].user)); else showFound(i, null, 'もう一方の画面でログインしてから試してください'); }
+  else if (d.demoqr) { if (P[1 - i].user) getInvite(1 - i, 'qr', false).then(v => handleQr(i, inviteUrl(v.token))); else showFound(i, null, 'もう一方の画面でログインしてから試してください'); }
+  else if (d.qrrenew) fillQr(i, true);
+  else if (d.linkrenew) fillLink(i, true);
+  else if (d.copylink) copyText(d.copylink).then(ok => toast(i, ok ? 'URLをコピーしました' : 'コピーできませんでした'));
+  else if (d.sharelink) navigator.share({ title: 'ゆるり', text: 'ゆるりで友だち追加してください', url: d.sharelink }).catch(() => {});
   else if (d.fill) { const lf = $('login' + i).querySelector('.lform'); lf.elements.uid.value = S.users[d.fill].uid; lf.elements.pw.value = DEMO_PW[d.fill]; $('lerr' + i).textContent = ''; }
   else if (d.pwshow) { const inp = t.previousElementSibling, on = inp.type === 'password'; inp.type = on ? 'text' : 'password'; t.textContent = on ? '隠す' : '表示'; t.setAttribute('aria-pressed', String(on)); }
   else if (d.democode) { const pd = p.pending2fa; if (pd) totpAt(S.users[pd.u].totp, stepNow()).then(c => { $('terr' + i).textContent = `今の確認コード：${c}（30秒ごとに変わります）`; }); }
