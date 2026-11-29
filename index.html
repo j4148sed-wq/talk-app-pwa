@@ -260,18 +260,31 @@ body.server .phones{grid-template-columns:minmax(0,1fr)}
 .sec{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--sub);padding:10px 16px 4px;background:var(--screen)}
 .sec.pinsec{color:#c26a00}
 .sec svg{width:14px;height:14px;fill:currentColor}
-/* ホーム画面から起動したとき（PWA）は、1台分を全画面で表示 */
-@media (display-mode: standalone){
-  header.top{display:none}
-  .tabs{display:flex;position:sticky;top:0;z-index:5;margin:0;max-width:none;padding:calc(env(safe-area-inset-top) + 6px) 8px 6px;background:var(--bg)}
-  .tabs button{min-height:36px;font-size:13px}
-  .phones{padding:0;gap:0;grid-template-columns:minmax(0,1fr);max-width:none}
-  .phone,.phone.on{max-width:none;width:100%;height:calc(100dvh - 48px - env(safe-area-inset-top));min-height:0;border-radius:0;padding:0;background:none;box-shadow:none}
-  .phone:not(.on){display:none}
-  .who{display:none}
-  .screen{height:100%;border-radius:0}
-  .nav,form.comp{padding-bottom:calc(env(safe-area-inset-bottom) + 8px)}
-  .lgwrap{padding-bottom:calc(env(safe-area-inset-bottom) + 20px)}
+/* アプリとして使うとき（ホーム画面から起動・サーバー版）は、画面いっぱいに表示し、画面全体は上下に動かさない */
+html.fit,html.fit body{height:100%;overflow:hidden;overscroll-behavior:none}
+html.fit body{position:fixed;left:0;right:0;top:var(--app-top,0px);height:var(--app-h,100dvh);width:100%}
+html.fit .rows,html.fit .log,html.fit .homebody,html.fit .lgwrap,html.fit .sheet,html.fit .card,html.fit .pins{overscroll-behavior:contain}
+html.fit header.top{display:none}
+html.fit .tabs{display:flex;margin:0;max-width:none;padding:calc(env(safe-area-inset-top) + 6px) 8px 6px;background:var(--bg)}
+html.fit .tabs button{min-height:36px;font-size:13px}
+html.fit .phones{padding:0;gap:0;grid-template-columns:minmax(0,1fr);max-width:none}
+html.fit .phone,html.fit .phone.on{max-width:none;width:100%;height:calc(var(--app-h,100dvh) - 48px - env(safe-area-inset-top));min-height:0;border-radius:0;padding:0;background:none;box-shadow:none}
+html.fit body.server .phone{height:var(--app-h,100dvh)}
+html.fit .phone:not(.on){display:none}
+html.fit .who{display:none}
+html.fit .screen{height:100%;border-radius:0}
+html.fit .nav,html.fit form.comp{padding-bottom:calc(env(safe-area-inset-bottom) + 8px)}
+html.fit .lgwrap{padding-bottom:calc(env(safe-area-inset-bottom) + 20px)}
+html.fit .lgwrap>*{max-width:480px;margin-left:auto;margin-right:auto}
+html.fit .sheet .card{max-width:560px;margin:0 auto}
+/* パソコンなど横に広い画面：トークを開いたら、左の約4分の1にトーク一覧を出す */
+.phone.split .screen{display:grid;grid-template-columns:minmax(240px,25%) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+.phone.split .screen>.view[id^=list]{grid-column:1;grid-row:1;border-right:1px solid var(--line)}
+.phone.split .screen>.nav{grid-column:1;grid-row:2;border-right:1px solid var(--line)}
+.phone.split .screen>.view[id^=talk]{grid-column:2;grid-row:1/3}
+.phone.split .back{display:none}
+.phone.split .row.cur{background:var(--soft)}
+.phone.split .row.cur.pinned{background:light-dark(#ffeec2,#3a301a)}
 }
 .mlist .ban{border:1px solid var(--red);color:var(--red);background:none;border-radius:999px;font-size:12px;padding:0 10px;min-height:32px}
 .hidelist{list-style:none;margin:4px 0;padding:0}
@@ -853,6 +866,25 @@ async function deliver(m) {
    メッセージ本文は暗号化されているので、通知には「誰から」「どのトーク」だけを出す。 */
 const unb64u = t => { t = String(t).replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; return unb64(t); };
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+/* アプリ表示：ホーム画面から開いたとき、またはサーバー版（実際に使う版）のとき。試用モードのブラウザ表示はスマホ2台の見本のまま */
+const fitMode = () => standalone() || SERVER;
+const wideMQ = matchMedia('(min-width: 900px)');
+const splitView = () => fitMode() && wideMQ.matches;
+function fitViewport() {
+  const html = document.documentElement;
+  html.classList.toggle('fit', fitMode());
+  if (!fitMode()) return;
+  const vv = window.visualViewport;
+  // キーボードが出ても画面全体がずれないよう、見えている範囲の高さと位置に合わせる
+  html.style.setProperty('--app-h', Math.round(vv ? vv.height : innerHeight) + 'px');
+  html.style.setProperty('--app-top', Math.round(vv ? vv.offsetTop : 0) + 'px');
+  if (scrollY) scrollTo(0, 0);
+}
+fitViewport();
+if (window.visualViewport) { visualViewport.addEventListener('resize', fitViewport); visualViewport.addEventListener('scroll', fitViewport); }
+addEventListener('resize', fitViewport);
+addEventListener('orientationchange', () => setTimeout(fitViewport, 300));
+wideMQ.addEventListener('change', () => render());
 const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 async function swReg() {
   if (!('serviceWorker' in navigator)) return null;
@@ -1164,12 +1196,15 @@ function render() {
     if (p.room && !(room(p.room) && room(p.room).members.includes(p.user))) { p.room = null; resetComposer(i); }
     const r = p.room && room(p.room);
     const home = !r && p.tab === 'home', notice = !r && p.tab === 'notice';
-    $('home' + i).hidden = !home; $('notice' + i).hidden = !notice; $('list' + i).hidden = !!r || home || notice; $('talk' + i).hidden = !r; $('nav' + i).hidden = !!r;
+    const split = !!r && splitView();
+    $('ph' + i).classList.toggle('split', split);
+    $('home' + i).hidden = !home; $('notice' + i).hidden = !notice; $('list' + i).hidden = (!!r && !split) || home || notice; $('talk' + i).hidden = !r; $('nav' + i).hidden = !!r && !split;
     document.querySelectorAll(`#nav${i} [data-tabto]`).forEach(b => b.toggleAttribute('aria-current', b.dataset.tabto === (r ? 'talk' : p.tab)));
     document.querySelectorAll(`#nav${i} [aria-current]`).forEach(b => b.setAttribute('aria-current', 'page'));
     const unread = S.rooms.filter(x => x.members.includes(p.user)).reduce((n, x) => n + unreadIn(x.id, p.user).length, 0);
     $('hb' + i).textContent = ''; $('tb' + i).textContent = unread || '';
     if (r) renderTalk(i, r); else if (home) renderHome(i); else if (notice) renderNotice(i); else renderList(i);
+    if (split) { renderList(i); $('rows' + i).querySelectorAll('.row').forEach(b => b.classList.toggle('cur', b.dataset.open === p.room)); }
     $('nb' + i).textContent = noticeBadge(p.user) || '';
   });
   saveSoon();
@@ -2320,7 +2355,7 @@ phones.addEventListener('click', e => {
   if (d.open) openRoom(i, d.open);
   else if (d.back) { setTyping(p.user, null); p.room = null; resetComposer(i); closeSheet(i); render(); }
   else if (d.new) openCreate(i);
-  else if (d.tabto) { p.tab = d.tabto; render(); }
+  else if (d.tabto) { if (p.room) { setTyping(p.user, null); p.room = null; resetComposer(i); } p.tab = d.tabto; render(); }
   else if (d.addfriend) openAddFriend(i, 'qr');
   else if (d.addfr) {
     addFriend(i, d.addfr);
