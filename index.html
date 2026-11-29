@@ -114,16 +114,17 @@ button.pill{border:0;font-family:inherit}
 .readbar{background:light-dark(#e8f6ec,#1d3326)}
 .lock{background:var(--soft);color:var(--sub);justify-content:center;gap:8px;padding:14px 16px 20px;text-align:center}
 .lock svg{width:16px;height:16px;flex:none}
-form.comp{display:flex;gap:6px;padding:10px 10px 16px;background:var(--screen);border-top:1px solid var(--line);align-items:center}
+form.comp{display:flex;gap:6px;padding:10px 10px 16px;background:var(--screen);border-top:1px solid var(--line);align-items:flex-end}
 form.comp[hidden]{display:none}
-form.comp input{flex:1;font:inherit;font-size:16px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:0 14px;min-height:44px}
+form.comp textarea{flex:1;font:inherit;font-size:16px;line-height:1.4;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:22px;padding:11px 14px;min-height:44px;max-height:132px;resize:none;overflow-y:auto;display:block;box-sizing:border-box}
 form.comp .send{border:0;background:var(--accent);color:#fff;border-radius:999px;padding:0 14px;min-height:44px;font-weight:700;white-space:nowrap}
 form.comp .send:disabled{opacity:.4;cursor:default}
 .nr{flex:none;border:1px solid var(--line);background:none;color:var(--sub);border-radius:999px;font-size:11px;line-height:1.15;padding:0 8px;min-height:44px;width:52px}
 .nr[aria-pressed=true]{background:#2a5d1e;border-color:#2a5d1e;color:#fff}
 .sheet{position:absolute;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;z-index:5}
 .sheet[hidden]{display:none}
-.card{width:100%;max-height:86%;overflow-y:auto;background:var(--screen);border-radius:20px 20px 0 0;padding:10px 14px 18px}
+.card{width:100%;max-height:86%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;background:var(--screen);border-radius:20px 20px 0 0;padding:10px 14px 18px;box-sizing:border-box}
+.card input,.card select,.card textarea{max-width:100%;min-width:0;box-sizing:border-box}
 .card h3{font-size:17px;margin:8px 4px 4px}
 .card p{margin:8px 4px;font-size:13px;color:var(--sub)}
 .mhead{display:flex;align-items:center;gap:4px}
@@ -208,6 +209,10 @@ form.comp .send:disabled{opacity:.4;cursor:default}
 .frow .n{flex:1;display:flex;flex-direction:column;font-size:15px;min-width:0}
 .frow .n small{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .frow.found{background:var(--soft);border-radius:14px;padding:8px 10px;border:0;margin-top:12px}
+.delrow{display:flex;justify-content:center;margin:2px 0 4px}
+.dellink{border:0;background:none;color:var(--red);font:inherit;font-size:13px;padding:8px 12px;min-height:36px;cursor:pointer}
+.confirm{border:1px solid light-dark(#f3c2c2,#5a2a2a);background:light-dark(#fff3f3,#2a1616);border-radius:14px;padding:10px 12px;margin:8px 0}
+.confirm p{margin:0 0 4px;font-size:14px}.confirm small{color:var(--sub)}
 .mini{flex:none;border:1px solid var(--line);background:var(--screen);color:var(--ink);border-radius:999px;font-size:13px;padding:0 14px;min-height:36px}
 .mini.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 .empty{font-size:13px;color:var(--sub);padding:10px 2px}
@@ -386,7 +391,7 @@ function emptyState() {
 function ensureUser(u) {
   S.friends[u] = S.friends[u] || new Set(); S.dismissed[u] = S.dismissed[u] || new Set();
   S.notices[u] = S.notices[u] || []; S.seenBday[u] = S.seenBday[u] || new Set();
-  S.per[u] = Object.assign({ autoRead: true, autoPin: true, deleted: new Set(), pinHidden: new Set(), rpins: new Map(), hidden: new Map(), cleared: new Map(), seenN: new Set() }, S.per[u] || {});
+  S.per[u] = Object.assign({ autoRead: true, autoPin: true, enterSend: true, deleted: new Set(), pinHidden: new Set(), rpins: new Map(), hidden: new Map(), cleared: new Map(), seenN: new Set() }, S.per[u] || {});
 }
 const refreshIds = () => { IDS = Object.keys(S.users); };
 const newPhone = user => ({ user, tab: 'home', add: null, room: null, editing: null, replying: null, noReply: false, sheet: null, draftImg: undefined });
@@ -874,6 +879,7 @@ async function deliver(m) {
    メッセージ本文は暗号化されているので、通知には「誰から」「どのトーク」だけを出す。 */
 const unb64u = t => { t = String(t).replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; return unb64(t); };
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const touchDevice = () => matchMedia('(hover: none) and (pointer: coarse)').matches;
 /* アプリ表示：ホーム画面から開いたとき、またはサーバー版（実際に使う版）のとき。試用モードのブラウザ表示はスマホ2台の見本のまま */
 const fitMode = () => standalone() || SERVER;
 const wideMQ = matchMedia('(min-width: 900px)');
@@ -899,6 +905,32 @@ addEventListener('scroll', () => { if (fitMode() && (scrollX || scrollY)) scroll
 addEventListener('resize', fitViewport);
 addEventListener('orientationchange', () => setTimeout(fitViewport, 300));
 // 入力欄を押したら、キーボードが出たあとで、その入力欄が見えるように入れ物の中だけをスクロールする
+/* iPhoneでは、スクロールできない場所や端までスクロールした場所を指でなぞると、画面全体が引っ張られて動く。
+   スクロールできる入れ物の中で、その向きにまだ動ける場合だけ指の動きを通し、それ以外は止める */
+let touchLast = null;
+document.addEventListener('touchstart', e => { touchLast = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (!fitMode() || !touchLast || e.touches.length !== 1) return; // 2本指（拡大）はそのまま
+  const tp = e.touches[0], dx = tp.clientX - touchLast.x, dy = tp.clientY - touchLast.y;
+  touchLast = { x: tp.clientX, y: tp.clientY };
+  if (!dx && !dy) return;
+  const t = e.target;
+  const fld = t.closest && t.closest('input,textarea,select,[contenteditable]');
+  if (fld && fld === document.activeElement && fld.tagName !== 'TEXTAREA') return; // 入力中の欄の中でのカーソル移動・文字選択
+  const sel = getSelection && String(getSelection()); if (sel) return;          // 部分コピーの範囲選択中
+  const vertical = Math.abs(dy) >= Math.abs(dx);
+  for (let el = t; el && el !== document.body && el.nodeType === 1; el = el.parentElement) {
+    const cs = getComputedStyle(el);
+    if (vertical) {
+      if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) {
+        if ((dy > 0 && el.scrollTop > 0) || (dy < 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1)) return;
+      }
+    } else if (/(auto|scroll)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1) {
+      if ((dx > 0 && el.scrollLeft > 0) || (dx < 0 && el.scrollLeft + el.clientWidth < el.scrollWidth - 1)) return;
+    }
+  }
+  if (e.cancelable) e.preventDefault();
+}, { passive: false });
 document.addEventListener('focusin', e => {
   const el = e.target;
   if (el.dataset && el.dataset.selectall) setTimeout(() => el.select(), 0);
@@ -1106,7 +1138,7 @@ phones.innerHTML = [0, 1].map(i => `<section class="phone${i === 0 ? ' on' : ''}
       <div class="strip" id="editbar${i}" hidden><span style="flex:1">メッセージを編集中</span><button type="button" class="plain" data-cancel="1">キャンセル</button></div>
       <form class="comp" id="comp${i}" data-i="${i}">
         <button type="button" class="nr" id="nr${i}" aria-pressed="false" title="相手に返信がいらないことを伝えます">返信<br>不要</button>
-        <input id="in${i}" autocomplete="off" placeholder="メッセージを入力" aria-label="メッセージ">
+        <textarea id="in${i}" rows="1" autocomplete="off" placeholder="メッセージを入力" aria-label="メッセージ" enterkeyhint="enter"></textarea>
         <button type="submit" class="send" id="send${i}" disabled>送信</button>
       </form>
     </div>
@@ -1387,6 +1419,7 @@ function openSettings(i) {
   if (SERVER) setTimeout(() => renderPushBox(i), 0);
   showSheet(i, `<h3>${esc(uname(u))}の設定</h3>
     <label class="sw"><span>既読を自動で付ける<small>オフにすると、トークを開いても既読が付きません。「既読を付ける」を押したときだけ付きます。</small></span><input type="checkbox" data-set="autoRead"${s.autoRead ? ' checked' : ''}></label>
+    ${touchDevice() ? '' : `<label class="sw"><span>Enterキーで送信する<small>オン：Enterで送信、Shift＋Enterで改行。<br>オフ：Enterで改行、Shift＋Enterで送信。<br>スマホ・タブレットでは、キーボードの改行キーは改行になり、送信ボタンで送ります。</small></span><input type="checkbox" data-set="enterSend"${s.enterSend !== false ? ' checked' : ''}></label>`}
     <label class="sw"><span>約束を自動でピン留めする<small>日時を含むメッセージを、トーク上部に予定として表示します。過ぎた予定は自動で消えます。</small></span><input type="checkbox" data-set="autoPin"${s.autoPin ? ' checked' : ''}></label>
     ${s.pinHidden.size ? `<div class="btnrow"><button type="button" data-do="restorepins">外したピンを戻す（${s.pinHidden.size}件）</button></div>` : ''}
     ${s.hidden.size ? `<h4>非表示のトーク</h4><ul class="hidelist">${[...s.hidden.keys()].map(rid => room(rid)).filter(Boolean).map(r => `<li>${roomAv(r, u, 'av sm')}<span>${esc(roomName(r, u))}</span><button type="button" class="mini" data-unhide="${esc(r.id)}">再表示</button></li>`).join('')}</ul>` : ''}
@@ -1398,13 +1431,16 @@ function openSettings(i) {
 }
 
 /* プロフィール：自分なら編集、他人なら表示＋トーク開始 */
-function openProfile(i, who) {
+function openProfile(i, who, confirmDel = false) {
   const u = P[i].user;
   if (who === u) return openMyProfile(i);
   const p = S.users[who];
   const fr = isFriend(u, who);
+  const del = !fr ? '' : confirmDel
+    ? `<div class="confirm" role="alert"><p>${esc(p.name)}さんを友だちから削除しますか？<br><small>トークの履歴は残ります。</small></p><div class="btnrow"><button type="button" class="danger" data-unfriend="${who}">削除する</button><button type="button" data-unfriendno="${who}">やめる</button></div></div>`
+    : `<div class="delrow"><button type="button" class="dellink" data-unfriendask="${who}">友だちから削除</button></div>`;
   showSheet(i, `<div class="pbig">${avHtml(who)}<h3>${esc(p.name)}</h3><p>${esc(p.bio || 'ひとことは未設定です')}</p><p>ID：${esc(p.uid)}</p>${bdayText(who, true) ? `<p>誕生日：${bdayText(who, true)}${daysToBday(who) === 0 ? '（今日）' : ''}</p>` : ''}</div>
-    <div class="btnrow">${fr ? `<button type="button" data-unfriend="${who}">友だちから削除</button>` : `<button type="button" data-addfr="${who}">友だち追加</button>`}<button type="button" class="primary" data-dm="${who}">トーク</button></div>${closeBtn}`);
+    <div class="btnrow">${fr ? '' : `<button type="button" data-addfr="${who}">友だち追加</button>`}<button type="button" class="primary" data-dm="${who}">トーク</button></div>${del}${closeBtn}`);
 }
 function openMyProfile(i) {
   const u = P[i].user, p = S.users[u];
@@ -1649,7 +1685,7 @@ async function openInviteLink(i, token) {
 function renderHome(i) {
   const u = P[i].user, me = S.users[u], reqs = requestsFor(u), fr = IDS.filter(x => x !== u && isFriend(u, x));
   $('homebody' + i).innerHTML = `
-    <div class="htop"><div class="hleft"><div class="hcard">${avHtml(u, 'av big')}<div class="hinfo"><b>${esc(me.name)}</b><span>${esc(me.bio || 'ひとことは未設定です')}</span><small>ID：${esc(me.uid)}</small><small>${me.bday ? `誕生日：${bdayText(u, false)}（${me.bdayShow ? (me.bdayYear ? '年も含めて公開中' : '月日のみ公開中') : '非公開'}）` : '誕生日：未設定'}</small></div></div>
+    <div class="htop"><div class="hleft"><div class="hcard">${avHtml(u, 'av big', true)}<div class="hinfo"><b>${esc(me.name)}</b><span>${esc(me.bio || 'ひとことは未設定です')}</span><small>ID：${esc(me.uid)}</small><small>${me.bday ? `誕生日：${bdayText(u, false)}（${me.bdayShow ? (me.bdayYear ? '年も含めて公開中' : '月日のみ公開中') : '非公開'}）` : '誕生日：未設定'}</small></div></div>
     ${daysToBday(u) === 0 && me.bday ? `<p class="bnote">${CAKE}<span>お誕生日おめでとうございます！</span></p>` : ''}</div>
     <div class="hright btnrow"><button type="button" data-do="myprof">プロフィールを編集</button><button type="button" class="primary" data-addfriend="1">友だち追加</button></div></div>
     ${reqs.length ? `<h4>あなたを友だちに追加した人</h4>${reqs.map(x => `<div class="frow">${avHtml(x, 'av', true)}<span class="n">${esc(uname(x))}<small>友だちに追加しますか？</small></span><button type="button" class="mini primary" data-addfr="${x}">追加</button><button type="button" class="mini" data-rmreq="${x}">削除</button></div>`).join('')}` : ''}
@@ -2270,7 +2306,21 @@ function resetComposer(i) {
   $('nr' + i).setAttribute('aria-pressed', 'false'); updateSend(i);
 }
 function openRoom(i, id) { setTyping(P[i].user, null); P[i].room = id; P[i].tab = 'talk'; resetComposer(i); $('log' + i).dataset.stick = '1'; closeSheet(i); render(); }
-function updateSend(i) { $('send' + i).disabled = !$('in' + i).value.trim(); }
+function updateSend(i) { $('send' + i).disabled = !$('in' + i).value.trim(); growInput(i); }
+// 入力欄の高さを、入力した行数に合わせる（5行くらいまで。それ以上は中でスクロール）
+function growInput(i) { const el = $('in' + i); if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight + 2, 132) + 'px'; }
+/* Enterキー：スマホ・タブレットは常に改行（送信は送信ボタンだけ）。
+   パソコンは設定で選べる：「Enterで送信・Shift＋Enterで改行」（初期設定）／「Enterで改行・Shift＋Enterで送信」 */
+phones.addEventListener('keydown', e => {
+  const t = e.target;
+  if (e.key !== 'Enter' || t.tagName !== 'TEXTAREA' || !/^in\d$/.test(t.id)) return;
+  if (e.isComposing || e.keyCode === 229) return; // 日本語の変換を確定するEnterでは送らない
+  if (touchDevice()) return;
+  const i = +t.id.slice(2), s = P[i].user && S.per[P[i].user];
+  const enterSend = !s || s.enterSend !== false;
+  const send = enterSend ? !(e.shiftKey || e.altKey) : (e.shiftKey || e.ctrlKey || e.metaKey);
+  if (send) { e.preventDefault(); if (!$('send' + i).disabled) $('comp' + i).requestSubmit(); }
+});
 function setTyping(u, rid) {
   if (!u) return;
   clearTimeout(typeTimers[u]);
@@ -2442,7 +2492,6 @@ phones.addEventListener('submit', async e => {
   setTyping(u, null); render(); afterSend(inp); syncDecrypt();
 });
 
-const touchDevice = () => matchMedia('(hover: none) and (pointer: coarse)').matches;
 function afterSend(inp) { if (touchDevice()) inp.blur(); else inp.focus(); }
 function cancelPending(i, id) {
   const p = P[i], m = msgOf(id); if (!m || !m.pending) return;
@@ -2500,6 +2549,8 @@ phones.addEventListener('click', e => {
   else if (d.settings) openSettings(i);
   else if (d.info) openInfo(i);
   else if (d.prof) openProfile(i, d.prof);
+  else if (d.unfriendask) openProfile(i, d.unfriendask, true);
+  else if (d.unfriendno) openProfile(i, d.unfriendno);
   else if (d.dm) startDm(i, d.dm);
   else if (d.do) doMisc(i, d.do);
   else if (d.cancel) stopEdit(i);
