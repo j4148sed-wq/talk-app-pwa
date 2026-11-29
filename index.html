@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>トークアプリ</title>
+<title>ゆるり</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06c755">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="トーク">
+<meta name="apple-mobile-web-app-title" content="ゆるり">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
@@ -276,6 +276,15 @@ body.server .phones{grid-template-columns:minmax(0,1fr)}
 .mlist .ban{border:1px solid var(--red);color:var(--red);background:none;border-radius:999px;font-size:12px;padding:0 10px;min-height:32px}
 .hidelist{list-style:none;margin:4px 0;padding:0}
 .steps{margin:8px 0;padding-left:1.4em;font-size:14px;line-height:1.6}
+.steps small{color:var(--sub);font-size:12px}
+.inst{border:1px solid light-dark(#bfe8cd,#2d5a3c);background:light-dark(#effaf3,#14261b);border-radius:16px;padding:12px 14px;margin:0 0 18px}
+.inst[hidden]{display:none}
+.inst h3{font-size:16px;margin:0 0 4px}
+.inst p{font-size:13px;margin:4px 0;color:var(--ink)}
+.inst .btnrow{margin-top:8px}
+.shareic{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:6px;background:#fff;color:#0a7aff;margin:0 4px;vertical-align:-7px;box-shadow:0 0 0 1px #d0d7de}
+.shareic svg{width:18px;height:18px}
+a.btnlink{flex:1 1 120px;display:grid;place-items:center;min-height:44px;border-radius:12px;font-size:15px;font-weight:700;text-decoration:none;background:var(--accent);color:#fff}
 .steps li{margin:4px 0}
 .card .btnrow .primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 .hidelist li{display:flex;align-items:center;gap:10px;padding:6px 4px;border-top:1px solid var(--line);font-size:14px}
@@ -285,14 +294,10 @@ body.server .phones{grid-template-columns:minmax(0,1fr)}
 <body>
 <header class="top">
   <div>
-    <h1>トーク</h1>
+    <h1>ゆるり</h1>
     <p class="note" id="intro">試用モードでは、2台のスマホに別々のアカウントでログインして試せます。メッセージは端末で暗号化され、データはこのブラウザに保存されます。吹き出しやトーク一覧の行を右クリック（スマホは長押し）でメニュー、トーク一覧の＋でグループ・掲示板の作成、ホームでプロフィール編集と友だち追加、お知らせで誕生日や友だち申請を確認できます。「サンプルの4人で試す」を押すと、会話の入ったサンプルを作れます。</p>
   </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-    <button class="reset" id="install" type="button" hidden>ホーム画面に追加</button>
-    <button class="reset" id="reset" type="button">データをすべて消す</button>
-  </div>
-  <p class="note" id="ioshint" hidden style="flex-basis:100%">iPhone・iPadでは、Safari の共有ボタンから「ホーム画面に追加」を選ぶとアプリとして使えます。</p>
+  <button class="reset" id="reset" type="button">データをすべて消す</button>
 </header>
 <div class="tabs" role="tablist">
   <button type="button" role="tab" data-tab="0" aria-selected="true">画面1</button>
@@ -639,7 +644,7 @@ async function checkTotp(secret, code, last) {
   for (const d of [0, -1, 1]) { const c = stepNow() + d; if (c > (last || 0) && await totpAt(secret, c) === code) return c; }
   return 0;
 }
-const otpUri = u => `otpauth://totp/${encodeURIComponent('トークアプリ:' + S.users[u].uid)}?secret=${S.users[u].totp || P.find(p => p.user === u)?.newTotp}&issuer=${encodeURIComponent('トークアプリ')}&digits=6&period=30`;
+const otpUri = u => `otpauth://totp/${encodeURIComponent('ゆるり:' + S.users[u].uid)}?secret=${S.users[u].totp || P.find(p => p.user === u)?.newTotp}&issuer=${encodeURIComponent('ゆるり')}&digits=6&period=30`;
 
 /* パスワードの強さ */
 function pwIssues(pw, handle) {
@@ -811,7 +816,7 @@ function sendTyping(rid, on) {
   lastTypingSent = on ? Date.now() : 0;
   try { const r = ch.send({ type: 'broadcast', event: 'typing', payload: { user: ME, on } }); if (r && r.catch) r.catch(() => {}); } catch (e) { /* 入力中の表示は失敗しても問題ない */ }
 }
-// 5秒の猶予が終わったメッセージを届ける
+// 送信したメッセージを届ける
 async function deliver(m) {
   if (m.sending) return;
   m.sending = true;
@@ -867,7 +872,7 @@ async function maybeAskPush(i) {
       <ol class="steps"><li>画面の下（iPadは上）にある<b>共有ボタン</b>（四角から上向きの矢印）を押す</li>
         <li>メニューを下にスクロールして<b>「ホーム画面に追加」</b>を選ぶ</li>
         <li>右上の<b>「追加」</b>を押す</li>
-        <li>ホーム画面に増えた<b>「トーク」のアイコン</b>から開いてログインすると、通知をオンにする案内が出ます</li></ol>${later}`);
+        <li>ホーム画面に増えた<b>「ゆるり」のアイコン</b>から開いてログインすると、通知をオンにする案内が出ます</li></ol>${later}`);
   } else if (st.can && !st.on && Notification.permission === 'default') {
     showSheet(i, `<h3>通知をオンにしますか？</h3>
       <p>アプリを閉じていても、新しいメッセージが届いたときにお知らせします。通知には送った人とトーク名だけが表示され、メッセージの本文は表示されません。</p>
@@ -951,6 +956,7 @@ phones.innerHTML = [0, 1].map(i => `<section class="phone${i === 0 ? ' on' : ''}
   <div class="screen">
     <div class="view login" id="login${i}" hidden>
       <div class="lgwrap">
+        <div class="inst" id="inst${i}" hidden></div>
         <div class="lglogo">${ic('lock')}</div>
         <h2>ログイン</h2>
         <p class="lgsub">メッセージは端末で暗号化され、トークのメンバーの端末でだけ読めます。</p>
@@ -1034,7 +1040,7 @@ function preview(m, u, r) {
   if (!m) return 'メッセージはまだありません';
   if (S.per[u].deleted.has(m.id)) return '削除しました';
   if (m.type === 'system') return m.text;
-  if (m.pending) return '送信待ち：' + tx(m, u);
+  if (m.pending) return '送信中：' + tx(m, u);
   if (m.unsent) return unsentLabel(m, u, r);
   const who = r.type === 'dm' ? '' : (m.sender === u ? 'あなた' : uname(m.sender)) + '：';
   return who + (m.noReply ? '［返信不要］' : '') + tx(m, u);
@@ -1092,11 +1098,10 @@ function renderLog(i, r) {
     if (S.per[u].deleted.has(m.id)) { html += `<div class="ghost"><span class="pill">削除しました</span></div>`; continue; }
     if (m.unsent) { html += `<div class="ghost"><button type="button" class="pill" data-m="${m.id}">${esc(unsentLabel(m, u, r))}</button></div>`; continue; }
     const mine = m.sender === u, rl = readLabel(m, r);
-    const meta = m.pending ? `送信まで<br><span data-cd="${m.id}">${secLeft(m)}</span>秒` : mine ? `${rl ? rl + '<br>' : ''}${hm(m.ts)}` : hm(m.ts);
+    const meta = m.pending ? '送信中…' : mine ? `${rl ? rl + '<br>' : ''}${hm(m.ts)}` : hm(m.ts);
     const subs = [
       m.noReply ? '<span class="tag">返信不要</span>' : '',
       m.edited ? `<button type="button" class="edited" data-hist="${m.id}">編集済み</button>` : '',
-      m.pending ? `<button type="button" class="undo" data-undo="${m.id}">送信をやめる</button>` : ''
     ].join('');
     html += `<div class="m ${mine ? 'mine' : 'theirs'}">${mine ? '' : avHtml(m.sender, 'av', true)}
       <div class="col">${mine ? '' : `<div class="name">${esc(uname(m.sender))}</div>`}
@@ -1161,6 +1166,58 @@ function render() {
   });
   saveSoon();
 }
+
+/* ---------- ホーム画面への追加の案内（URLを開いた最初の画面に出す） ----------
+   Android・パソコンのChrome/Edge：ボタン1つで追加画面を開く
+   iPhone・iPad：自動では追加できないので、共有ボタンからの手順を案内する
+   LINEなどのアプリの中で開いた場合：そのままでは追加できないので、ブラウザで開き直してもらう */
+let installEvt = null, installDone = false, installHide = false;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; renderInstall(); });
+addEventListener('appinstalled', () => { installEvt = null; installDone = true; renderInstall(); });
+const UA = navigator.userAgent;
+const isLINE = () => /\bLine\//i.test(UA);
+const inAppBrowser = () => isLINE() || /FBAN|FBAV|FB_IAB|Instagram|Twitter|MicroMessenger|KAKAOTALK|YJApp|; wv\)/i.test(UA);
+const canInstallHere = () => !!document.querySelector('link[rel="manifest"]'); // ホーム画面に追加できる版（公開版）のときだけ案内する
+const SHARE_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="共有ボタン"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M7 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1"/></svg>';
+function externalUrl() { const u = new URL(location.href); u.hash = ''; u.searchParams.set('openExternalBrowser', '1'); return u.href; }
+function installHtml() {
+  if (!canInstallHere() || standalone() || installHide) return '';
+  const later = '<button type="button" class="linkbtn" data-insthide="1">今はしない</button>';
+  if (installDone) return '<h3>ホーム画面に追加しました</h3><p>これからは、ホーム画面の「ゆるり」のアイコンから開いてください。</p>';
+  if (inAppBrowser()) {
+    const br = isIOS() ? 'Safari' : 'Chrome などのブラウザ';
+    return `<h3>${isLINE() ? 'LINE' : 'アプリ'}の中で開いています</h3>
+      <p>このままではホーム画面に追加できず、通知も受け取れません。${br}で開き直してください。</p>
+      ${isLINE() ? `<div class="btnrow"><a class="btnlink primary" href="${esc(externalUrl())}">${isIOS() ? 'Safari' : 'ブラウザ'}で開く</a></div>`
+        : `<ol class="steps"><li>画面の右上（または右下）の<b>メニュー（…）</b>を押す</li><li><b>「ブラウザで開く」</b>または<b>「${isIOS() ? 'Safari' : 'Chrome'}で開く」</b>を選ぶ</li></ol>`}
+      <div class="btnrow"><button type="button" data-copyurl="1">URLをコピー</button></div>${later}`;
+  }
+  if (isIOS()) {
+    const other = /CriOS|FxiOS|EdgiOS/.test(UA);
+    return `<h3>ホーム画面に追加して使ってください</h3>
+      <p>アプリのように全画面で使え、アプリを閉じていても通知を受け取れます（iOS 16.4以降）。</p>
+      <ol class="steps">
+        <li>${other ? 'アドレスバーの右の' : '画面の下（iPadは上）の'}<b>共有ボタン</b><span class="shareic">${SHARE_IC}</span>を押す<br><small>見当たらないときは「…」ボタンを押すと「共有」があります</small></li>
+        <li>メニューを下にスクロールして<b>「ホーム画面に追加」</b>を選ぶ</li>
+        <li>右上の<b>「追加」</b>を押す</li>
+        <li>ホーム画面に増えた<b>「ゆるり」</b>のアイコンから開く</li>
+      </ol>${later}`;
+  }
+  if (installEvt) return `<h3>ホーム画面に追加できます</h3><p>アプリのように全画面で使え、通知も受け取れます。</p>
+    <div class="btnrow"><button type="button" class="primary" data-install="1">ホーム画面に追加</button></div>${later}`;
+  return `<h3>ホーム画面に追加して使えます</h3><p>ブラウザのメニュー（︙ や …）から<b>「ホーム画面に追加」</b>または<b>「アプリをインストール」</b>を選んでください。</p>${later}`;
+}
+function renderInstall() {
+  [0, 1].forEach(i => { const el = $('inst' + i); if (!el) return; const h = installHtml(); el.hidden = !h; el.innerHTML = h; });
+}
+async function doInstall() {
+  if (!installEvt) return;
+  const ev = installEvt; installEvt = null;
+  ev.prompt();
+  try { const c = await ev.userChoice; if (c && c.outcome === 'accepted') installDone = true; } catch (e) { /* 何もしない */ }
+  renderInstall();
+}
+
 // 試用モードのログイン画面：アカウントがなければサンプル作成ボタン、サンプルがあればIDとパスワードの表
 function renderDemo(i) {
   const box = $('demo' + i);
@@ -1643,7 +1700,7 @@ function doMisc(i, d) {
   if (d === 'cipher') return openCipher(i);
 }
 
-/* ---------- 画面遷移・入力中・送信（5秒の猶予つき） ---------- */
+/* ---------- 画面遷移・入力中・送信 ---------- */
 
 /* ---------- トーク一覧のメニュー：ピン留め・非表示・削除・退会 ---------- */
 function openRoomMenu(i, rid) {
@@ -1981,7 +2038,7 @@ async function changePw(i, f) {
 async function open2faSetup(i) {
   const p = P[i], u = p.user;
   if (SERVER) {
-    const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'トークアプリ ' + new Date().toISOString().slice(0, 16) });
+    const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'ゆるり ' + new Date().toISOString().slice(0, 16) });
     if (error) return toast(i, '設定を始められませんでした：' + errText(error));
     p.newFactor = data.id;
     showSheet(i, `<form class="setform" data-i="${i}"><h3>2段階認証を設定</h3>
@@ -2212,7 +2269,7 @@ phones.addEventListener('submit', async e => {
     }
   } else {
     const now = Date.now();
-    const m = uMsg(r.id, u, '', now, [], { noReply: p.noReply, replyTo: p.replying, pending: true, until: now + GRACE });
+    const m = uMsg(r.id, u, '', now, [], { noReply: p.noReply, replyTo: p.replying, pending: true, until: now });
     delete m._p; m.ep = curEp(r);
     p.replying = null; p.noReply = false; $('nr' + i).setAttribute('aria-pressed', 'false');
     inp.value = ''; updateSend(i);
@@ -2220,10 +2277,13 @@ phones.addEventListener('submit', async e => {
     se.dec.set(m.id, { ver: 1, text, hist: [] });
     S.msgs.push(m);
     $('log' + i).dataset.stick = '1';
+    deliver(m); // すぐに送る
   }
-  setTyping(u, null); render(); inp.focus(); syncDecrypt();
+  setTyping(u, null); render(); afterSend(inp); syncDecrypt();
 });
 
+const touchDevice = () => matchMedia('(hover: none) and (pointer: coarse)').matches;
+function afterSend(inp) { if (touchDevice()) inp.blur(); else inp.focus(); }
 function cancelPending(i, id) {
   const p = P[i], m = msgOf(id); if (!m || !m.pending) return;
   S.msgs = S.msgs.filter(x => x !== m);
@@ -2282,6 +2342,9 @@ phones.addEventListener('click', e => {
   else if (d.unreply) { p.replying = null; render(); $('in' + i).focus(); }
   else if (d.act) doAct(i, d.act);
   else if (d.undo) cancelPending(i, +d.undo);
+  else if (d.install) doInstall();
+  else if (d.insthide) { installHide = true; renderInstall(); }
+  else if (d.copyurl) copyText(isLINE() ? externalUrl() : location.href.replace(/#.*$/, '')).then(ok => toast(i, ok ? 'URLをコピーしました。ブラウザに貼り付けて開いてください' : 'コピーできませんでした'));
   else if (d.hist) openHistory(i, +d.hist);
   else if (d.goto) goto(i, +d.goto);
   else if (d.ract) doRoomAct(i, d.ract);
@@ -2326,7 +2389,7 @@ phones.addEventListener('pointermove', e => { if (press && Math.hypot(e.clientX 
 ['pointerup', 'pointercancel'].forEach(t => phones.addEventListener(t, endPress));
 phones.addEventListener('scroll', endPress, true);
 
-/* 送信待ちのカウントダウン：数字だけ書き換え、5秒たったらメンバーに届ける */
+/* 送信待ちのメッセージが残っていれば届ける（念のため） */
 setInterval(() => {
   const now = Date.now(); let arrived = false;
   for (const m of S.msgs) {
@@ -2386,7 +2449,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   for (const i of SERVER ? [0] : [0, 1]) { try { if (await restoreDevice(i)) resumed = true; } catch (e) { /* ログイン画面から始める */ } }
   booted = true;
   [0, 1].forEach(i => { $('log' + i).dataset.stick = '1'; });
-  render();
+  render(); renderInstall();
   $('boot').hidden = true;
   if (resumed) { await syncDecrypt(); if (SERVER) setTimeout(() => maybeAskPush(0), 900); }
 })();
@@ -2398,15 +2461,6 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
   }
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  // Android・PC の Chrome / Edge：インストールボタンを出す
-  let deferred = null;
-  const btn = document.getElementById('install');
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; btn.hidden = false; });
-  btn.addEventListener('click', async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; btn.hidden = true; });
-  addEventListener('appinstalled', () => { btn.hidden = true; });
-  // iPhone・iPad の Safari：追加方法を案内する
-  if (!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent)) document.getElementById('ioshint').hidden = false;
 }
 </script>
 </body>

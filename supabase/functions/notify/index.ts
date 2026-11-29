@@ -81,11 +81,35 @@ async function sendPush(sub, payload, vapid) {
 // 送ってよいかの確認（送った本人か・送ったばかりか・まだ通知していないか）はデータベースの関数が行う。
 // メッセージ本文は端末で暗号化されているため、通知には本文を入れない。
 
+// 貼り付けたときに入りがちな空白・改行・引用符を取り除く
+const clean = (v: string | undefined) => (v ?? '').trim().replace(/^['"]|['"]$/g, '').replace(/\s+/g, '');
 const VAPID = {
-  publicKey: Deno.env.get('VAPID_PUBLIC_KEY') ?? '',
-  privateKey: Deno.env.get('VAPID_PRIVATE_KEY') ?? '',
-  subject: Deno.env.get('VAPID_SUBJECT') ?? 'mailto:admin@example.com'
+  publicKey: clean(Deno.env.get('VAPID_PUBLIC_KEY')),
+  privateKey: clean(Deno.env.get('VAPID_PRIVATE_KEY')),
+  subject: (Deno.env.get('VAPID_SUBJECT') ?? '').trim().replace(/^['"]|['"]$/g, '') || 'mailto:admin@example.com'
 };
+// 設定の自己診断：連絡先の形式と、公開鍵・秘密鍵の組み合わせを確かめる（結果はログに出る）
+let checked: string | null = null;
+async function selfCheck(): Promise<string> {
+  if (checked !== null) return checked;
+  const problems: string[] = [];
+  if (!/^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/.test(VAPID.subject) && !/^https:\/\/[^\s]+$/.test(VAPID.subject)) problems.push(`VAPID_SUBJECT「${VAPID.subject}」は mailto:メールアドレス か https://〜 の形にしてください`);
+  if (/localhost/.test(VAPID.subject)) problems.push('VAPID_SUBJECT に localhost は使えません（iPhone の通知サービスに断られます）');
+  try {
+    const pub = unb64u(VAPID.publicKey);
+    if (pub.length !== 65) problems.push(`VAPID_PUBLIC_KEY の長さが正しくありません（${pub.length}バイト。65バイトのはず）`);
+    else {
+      const key = await importEcPrivate(pub, unb64u(VAPID.privateKey), 'sign');
+      const data = new TextEncoder().encode('check');
+      const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, data);
+      const pk = await crypto.subtle.importKey('raw', pub, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+      if (!(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pk, sig, data))) problems.push('VAPID_PUBLIC_KEY と VAPID_PRIVATE_KEY の組み合わせが違います（同じ回に作った鍵を入れてください）');
+    }
+  } catch (e) { problems.push('公開鍵と秘密鍵の組み合わせが違うか、鍵の値が欠けています（tools/vapid-keys.html の同じ回に作った2つを、そのまま入れてください）'); }
+  checked = problems.join(' / ');
+  console.log(checked ? '【設定の問題】' + checked : `設定の確認OK（連絡先：${VAPID.subject}、公開鍵：${VAPID.publicKey.slice(0, 12)}…）`);
+  return checked;
+}
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 function defaultKey(): string {
   try { const keys = JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS') ?? '{}'); if (keys.default) return keys.default; } catch (_) { /* 古い形式のプロジェクト */ }
@@ -102,27 +126,33 @@ Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   if (!VAPID.publicKey || !VAPID.privateKey) return json({ error: 'VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY が設定されていません' }, 500);
+  const problem = await selfCheck();
+  if (problem) return json({ error: problem }, 500);
   try {
     const { id } = await req.json();
     // 呼び出した人の権限のまま（ログイン中のトークンで）データベースの関数を呼ぶ
     const headers = { 'Content-Type': 'application/json', apikey: req.headers.get('apikey') || defaultKey(), Authorization: req.headers.get('Authorization') ?? '' };
     const rpc = (name: string, p: unknown) => fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, { method: 'POST', headers, body: JSON.stringify({ p }) });
     const r = await rpc('push_targets', { id });
-    if (!r.ok) return json({ error: await r.text() }, r.status);
+    if (!r.ok) { const msg = await r.text(); console.log('通知先の取得に失敗', r.status, msg.slice(0, 300)); return json({ error: msg }, r.status); }
     const t = await r.json();
     if (!t || !Array.isArray(t.subs)) return json({ sent: 0, removed: 0 });
     const payload = JSON.stringify({ title: t.title, body: t.body, room: t.room });
     const gone: string[] = [];
+    const results: string[] = [];
     let sent = 0;
     await Promise.all((t.subs ?? []).map(async (s: { endpoint: string; p256dh: string; auth: string }) => {
       try {
         const res = await sendPush(s, payload, VAPID);
+        const host = new URL(s.endpoint).host;
         if (res.status === 404 || res.status === 410) gone.push(s.endpoint); else if (res.ok) sent++;
-        await res.body?.cancel();
-      } catch (_) { /* 1台に送れなくてもほかは続ける */ }
+        results.push(`${host} ${res.status}${res.ok ? '' : ' ' + (await res.text()).slice(0, 200)}`);
+      } catch (e) { results.push('送信エラー ' + String(e).slice(0, 200)); /* 1台に送れなくてもほかは続ける */ }
     }));
     if (gone.length) await rpc('push_gone', { id, endpoints: gone });
-    return json({ sent, removed: gone.length });
+    // 結果をログに残す（Edge Functions → notify → Logs で見られる。宛先のURLの細部や本文は出さない）
+    console.log(`通知の結果：宛先 ${(t.subs ?? []).length}件／送信成功 ${sent}件／無効で削除 ${gone.length}件`, results.join(' | '));
+    return json({ sent, removed: gone.length, targets: (t.subs ?? []).length });
   } catch (e) {
     return json({ error: String(e) }, 500);
   }

@@ -1,4 +1,4 @@
-/* トークアプリのサービスワーカー
+/* ゆるりのサービスワーカー
    ・アプリ本体とアイコンをインストール時に保存し、電波がなくても起動できるようにする
    ・外部ライブラリとフォントは、初回に読み込んだものを保存して再利用する
    アプリを更新したら、VERSION の数字を上げてください（古い保存データが入れ替わります） */
@@ -72,7 +72,7 @@ self.addEventListener('push', event => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch (e) { /* 読めない通知は既定の文面で出す */ }
   // iPhone では、届いた通知は必ず表示する決まりなので、どんな場合も表示する
-  event.waitUntil(self.registration.showNotification(d.title || 'トークアプリ', {
+  event.waitUntil(self.registration.showNotification(d.title || 'ゆるり', {
     body: d.body || '新しいメッセージがあります',
     icon: './icons/icon-192.png',
     badge: './icons/icon-192.png',

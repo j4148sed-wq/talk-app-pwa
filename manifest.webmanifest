@@ -1,7 +1,7 @@
 {
-  "name": "トークアプリ",
-  "short_name": "トーク",
-  "description": "暗号化メッセージのトークアプリ（デモ）",
+  "name": "ゆるり",
+  "short_name": "ゆるり",
+  "description": "気をつかわない、ちょうどいいトーク。メッセージは暗号化されます。",
   "lang": "ja",
   "id": "./",
   "start_url": "./",
