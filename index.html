@@ -319,20 +319,24 @@ a.btnlink{flex:1 1 120px;display:grid;place-items:center;min-height:44px;border-
 .hidelist li span{flex:1}
 
 /* ---------- ストーリー ---------- */
-.ring{display:inline-grid;place-items:center;padding:3px;border-radius:50%;background:#06c755;flex:none}
+.ring{display:inline-grid;place-items:center;padding:5px;border-radius:50%;background:#06c755;flex:none}
 @keyframes slideL{from{transform:translateX(36px);opacity:.4}to{transform:none;opacity:1}}
 @keyframes slideR{from{transform:translateX(-36px);opacity:.4}to{transform:none;opacity:1}}
 .view.slide-l{animation:slideL .2s ease-out}.view.slide-r{animation:slideR .2s ease-out}
 @media (prefers-reduced-motion:reduce){.view.slide-l,.view.slide-r{animation:none}}
-.ring>.av{box-shadow:0 0 0 2.5px var(--screen)}
+.ring>.av{box-shadow:0 0 0 2px var(--screen)}
+.av.ringed{box-shadow:0 0 0 2px var(--screen),0 0 0 5px #06c755;margin:5px}
+.av.ringed.seen{box-shadow:0 0 0 2px var(--screen),0 0 0 5px light-dark(#b9bfc6,#5a6067)}
+.hcard .av.ringed{box-shadow:0 0 0 2.5px var(--soft),0 0 0 7px #06c755;margin:7px}
+.hcard .av.ringed.seen{box-shadow:0 0 0 2.5px var(--soft),0 0 0 7px light-dark(#b9bfc6,#5a6067)}
 .ring.seen{background:light-dark(#b9bfc6,#5a6067)}
 .meav{border:0;background:none;padding:0;border-radius:50%;cursor:pointer;display:grid}
 .ststrip{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}
 .ststrip::-webkit-scrollbar{display:none}
 .stitem{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;width:66px;border:0;background:none;color:var(--ink);font:inherit;padding:0;cursor:pointer}
 .stitem>span:last-child{font-size:11px;max-width:66px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.stitem .av{width:54px;height:54px;font-size:20px}
-.stplus{position:absolute;right:4px;top:38px;width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;font-style:normal;font-size:13px;line-height:20px;text-align:center;box-shadow:0 0 0 2px var(--screen)}
+.stitem .av{width:54px;height:54px;font-size:20px;margin:5px}
+.stplus{position:absolute;right:4px;top:42px;width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;font-style:normal;font-size:13px;line-height:20px;text-align:center;box-shadow:0 0 0 2px var(--screen)}
 .sthint{font-size:12px;color:var(--sub);align-self:center;margin:0}
 .choices{display:flex;flex-direction:column;gap:8px;margin:8px 0}
 .choices button{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:var(--screen);color:var(--ink);font:inherit;font-size:16px;cursor:pointer}
@@ -2675,7 +2679,8 @@ function ownSeen(u) { try { return new Set(JSON.parse(localStorage.getItem(ownSe
 function markOwnSeen(u, id) { try { const st = ownSeen(u); st.add(id); localStorage.setItem(ownSeenKey(u), JSON.stringify([...st].slice(-60))); } catch (e) { /* 覚えられなくても見られる */ } }
 function ringAv(u, owner, html) { // ストーリーがある人のアイコンに輪を付ける：まだ見ていないものがあれば緑、全部見たら灰色
   const l = storiesOf(u, owner); if (!l.length) return html;
-  return `<span class="ring${storyUnseen(u, owner) ? '' : ' seen'}">${html}</span>`;
+  // 輪はアイコン自身に描く（別の枠で囲むと、端末によっては中心がずれるため）
+  return html.replace('class="', `class="ringed${storyUnseen(u, owner) ? '' : ' seen'} `);
 }
 function storyStrip(i) {
   const u = P[i].user, owners = storyOwners(u), mine = storiesOf(u, u).length;

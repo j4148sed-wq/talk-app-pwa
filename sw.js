@@ -2,7 +2,7 @@
    ・アプリ本体とアイコンをインストール時に保存し、電波がなくても起動できるようにする
    ・外部ライブラリとフォントは、初回に読み込んだものを保存して再利用する
    アプリを更新したら、VERSION の数字を上げてください（古い保存データが入れ替わります） */
-const VERSION = 'v13';
+const VERSION = 'v15';
 const APP_CACHE = 'talk-app-' + VERSION;
 const CDN_CACHE = 'talk-cdn-' + VERSION;
 const APP_FILES = [
