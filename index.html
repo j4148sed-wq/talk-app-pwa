@@ -502,6 +502,16 @@ mark{background:#ffe066;color:#000;border-radius:3px;padding:0 1px}
 .legal ol,.legal ul{padding-left:1.4em;margin:4px 0}.legal li{margin:2px 0}.legal p{margin:4px 0}
 .legallinks{text-align:center;font-size:12px;color:var(--sub);margin:8px 0 0}
 .legallinks .linkbtn,.agree .linkbtn{display:inline;padding:0;min-height:0;font-size:inherit}
+.sbar{display:flex;align-items:center;gap:8px;margin:6px 0 4px;padding:0 12px;min-height:42px;border-radius:999px;background:var(--soft);border:1px solid var(--line);cursor:text}
+.sbar svg{width:18px;height:18px;color:var(--sub);flex:none}
+.sbar .srch{flex:1;min-width:0;border:0;background:none;margin:0;padding:8px 0;font:inherit;font-size:16px;color:var(--ink);outline:none}
+.sbar:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px light-dark(#c9eed6,#1e3a28)}
+.sres:empty{display:none}
+.muterow{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:14px}
+.muterow .mlabel{display:flex;align-items:center;gap:6px;flex:1;font-weight:700}
+.muterow .mlabel svg{width:16px;height:16px;color:var(--sub)}
+.muterow select{font:inherit;font-size:14px;padding:5px 8px;border-radius:9px;border:1px solid var(--line);background:var(--screen);color:var(--ink);max-width:60%}
+.mutenote{margin:2px 0 8px;font-size:11px;color:var(--sub)}
 </style>
 </head>
 <body>
@@ -570,6 +580,7 @@ const ICON = {
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/>',
   bellOff: '<path d="M18 8a6 6 0 0 0-9.3-5M6 8c0 7-3 9-3 9h13M13.7 21a2 2 0 0 1-3.4 0M3 3l18 18"/>',
   smile: '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>',
@@ -1897,7 +1908,8 @@ function openInfo(i) {
     : `<p>${kind}名を変更できるのは ${esc(names([r.owner, ...r.editors]))} です。</p>`;
   const note = isOwner ? `メンバーごとに${r.type === 'board' ? '「発言できる」「名前を変更できる」' : '「名前を変更できる」'}を指定できます。` : r.type === 'board' ? '発言できる人は作成者が決めます。' : '';
   showSheet(i, `<h3>${esc(roomName(r, u))}</h3><p>${kind}・メンバー${r.members.length}人。${note}</p>${rename}
-    <div class="btnrow"><button type="button" data-search="${r.id}">${ic('search')} このトーク内を検索</button></div>
+    <label class="sbar">${ic('search')}<input type="search" class="srch" id="srch${i}" data-rid="${r.id}" placeholder="トーク内を検索" aria-label="トーク内を検索" enterkeyhint="search"></label>
+    <div class="sres" id="sres${i}" aria-live="polite"></div>
     ${muteSection(i, r)}
     <ul class="mlist">${li}</ul>${banned}${invite}
     <div class="btnrow"><button type="button" data-do="cipher">サーバーに保存されているデータを見る</button></div>
@@ -3819,8 +3831,13 @@ async function setMute(i, rid, until) {
 }
 function muteSection(i, r) {
   const u = P[i].user, st = muteState(u, r.id);
-  return `<h4>${ic('bellOff')} 通知</h4><p class="hint">${st ? esc(muteLabel(u, r.id)) + '。' : ''}オフにしても、メッセージは届きます。${r.type !== 'dm' ? 'メンション（@あなた）は通知されます。' : ''}通話の着信は鳴ります。</p>
-    <div class="mutes">${st ? '<button type="button" class="mini primary" data-mute="on">通知をオンにする</button>' : ''}${MUTE_OPTS.map(([l, v]) => `<button type="button" class="mini" data-mute="${v === 'forever' ? 'forever' : v}">${l}オフ</button>`).join('')}</div>`;
+  const opt = (v, l, sel) => `<option value="${v}"${sel ? ' selected' : ''}>${l}</option>`;
+  return `<div class="muterow"><span class="mlabel">${ic(st ? 'bellOff' : 'bell')}通知</span>
+    <select data-mutesel="1" aria-label="このトークの通知">
+      ${opt('on', 'オン', !st)}${st && st !== 'forever' ? opt('keep', esc(dayTime(st)) + 'までオフ', true) : ''}
+      ${MUTE_OPTS.map(([l, v]) => opt(v, l + 'オフ', v === 'forever' && st === 'forever')).join('')}
+    </select></div>
+    <p class="mutenote">オフでも${r.type !== 'dm' ? 'メンションと' : ''}通話の着信は通知されます</p>`;
 }
 
 /* ---------- メッセージの検索（この端末の中で探す。暗号化したまま送られてくるので、サーバーは探せない） ---------- */
@@ -3828,14 +3845,14 @@ const norm = t => String(t || '').normalize('NFKC').toLowerCase().replace(/[ぁ-
 function openSearch(i, rid) {
   const r = rid && room(rid);
   showSheet(i, `<h3>${r ? esc(roomName(r, P[i].user)) + 'のトーク内を検索' : 'メッセージを検索'}</h3>
-    <input type="search" class="srch" id="srch${i}" data-rid="${rid || ''}" placeholder="キーワード（ひらがな・カタカナどちらでも）" aria-label="検索するキーワード" enterkeyhint="search">
-    <div class="sres" id="sres${i}" aria-live="polite"><p class="hint">2文字以上で探します。</p></div>${closeBtn}`);
+    <label class="sbar">${ic('search')}<input type="search" class="srch" id="srch${i}" data-rid="${rid || ''}" placeholder="キーワード（ひらがな・カタカナどちらでも）" aria-label="検索するキーワード" enterkeyhint="search"></label>
+    <div class="sres" id="sres${i}" aria-live="polite"></div>${closeBtn}`);
   setTimeout(() => $('srch' + i).focus(), 50);
 }
 function runSearch(i) {
   const inp = $('srch' + i); if (!inp) return;
   const u = P[i].user, q = norm(inp.value.trim()), rid = inp.dataset.rid, out = $('sres' + i);
-  if (q.length < 2) { out.innerHTML = '<p class="hint">2文字以上で探します。</p>'; return; }
+  if (q.length < 2) { out.innerHTML = q ? '<p class="hint">2文字以上で探します。</p>' : ''; return; }
   const rooms = S.rooms.filter(r => r.members.includes(u) && (!rid || r.id === rid));
   const hits = [];
   for (const r of rooms) for (const m of roomMsgs(r.id, u)) {
@@ -3849,6 +3866,11 @@ function runSearch(i) {
     : '<p class="hint">見つかりませんでした。</p>';
 }
 phones.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('srch')) runSearch(+e.target.closest('.phone').dataset.i); });
+phones.addEventListener('change', e => {
+  const t = e.target; if (!t.dataset || !t.dataset.mutesel || t.value === 'keep') return;
+  const i = +t.closest('.phone').dataset.i;
+  setMute(i, P[i].room, t.value === 'on' ? null : t.value === 'forever' ? 'forever' : Date.now() + +t.value);
+});
 function gotoMsg(i, rid, id) { closeSheet(i); if (P[i].room !== rid) openRoom(i, rid); setTimeout(() => goto(i, id), 120); }
 
 /* ---------- メンション（グループ・掲示板で @名前） ---------- */
