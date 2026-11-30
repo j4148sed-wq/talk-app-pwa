@@ -109,6 +109,29 @@ create table if not exists public.invites (
 create index if not exists invites_owner on public.invites (owner, kind);
 alter table public.invites enable row level security; -- 読み書きは下の関数からだけ（直接は誰も読めない）
 
+-- ストーリー（24時間で見えなくなる写真・動画）。中身は投稿者の端末で暗号化し、ファイルは Storage の stories に置く
+create table if not exists public.stories (
+  id         uuid primary key,
+  owner      uuid not null references auth.users on delete cascade,
+  kind       text not null check (kind in ('image', 'video')),
+  path       text not null unique check (char_length(path) <= 200),
+  iv         text not null check (char_length(iv) <= 40),
+  meta       jsonb not null check (char_length(meta::text) <= 20000),   -- 暗号化した文字・フィルターなど
+  keys       jsonb not null check (char_length(keys::text) <= 300000),  -- 見られる人ごとに包んだ鍵
+  dur        int not null default 5000 check (dur between 1000 and 61000),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default now() + interval '24 hours'
+);
+create index if not exists stories_owner on public.stories (owner, expires_at);
+create table if not exists public.story_views (
+  story_id uuid not null references public.stories on delete cascade,
+  viewer   uuid not null references auth.users on delete cascade,
+  ts       timestamptz not null default now(),
+  primary key (story_id, viewer)
+);
+alter table public.stories     enable row level security;
+alter table public.story_views enable row level security;
+
 -- ---------- 共通の確認 ----------
 -- 2段階認証を設定している人は、コードを入力したセッション（aal2）でなければ何もできない
 create or replace function public.aal_ok() returns boolean
@@ -271,6 +294,61 @@ begin
   select jsonb_build_object('id', id, 'handle', handle, 'name', name, 'bio', bio, 'color', color, 'img', img, 'pub', pub)
     into r from public.profiles where id = o;
   return coalesce(r, jsonb_build_object('expired', true));
+end $$;
+
+-- ---------- ストーリー ----------
+-- 見てよいか：投稿者本人か、鍵を受け取っていて、今も投稿者の友だちである人（24時間以内のものだけ）
+create or replace function public.can_see_story(st public.stories, u uuid default auth.uid()) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select st.expires_at > now() and (st.owner = u
+    or (st.keys ? u::text and exists (select 1 from public.friends f where f.owner = st.owner and f.friend = u)));
+$$;
+create or replace function public.can_see_story_file(name text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.stories s where s.path = name and public.can_see_story(s));
+$$;
+
+create or replace function public.post_story(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); sid uuid := (p ->> 'id')::uuid;
+begin
+  if (p ->> 'path') <> me::text || '/' || sid::text || '.bin' then raise exception 'ファイルの場所が正しくありません'; end if;
+  if not (p -> 'keys') ? me::text then raise exception '自分用の鍵がありません'; end if;
+  if (select count(*) from public.stories where owner = me and expires_at > now()) >= 30 then raise exception 'ストーリーは24時間で30件までです'; end if;
+  insert into public.stories (id, owner, kind, path, iv, meta, keys, dur)
+    values (sid, me, p ->> 'kind', p ->> 'path', p ->> 'iv', p -> 'meta', p -> 'keys', coalesce((p ->> 'dur')::int, 5000));
+end $$;
+
+-- 見られるストーリーの一覧。自分のものには見た人の一覧を付け、期限が切れた自分のファイルは片付け用に返す
+create or replace function public.list_stories(p jsonb default '{}') returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare me uuid := public.me();
+begin
+  return jsonb_build_object(
+    'stories', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', s.id, 'owner', s.owner, 'kind', s.kind, 'path', s.path, 'iv', s.iv, 'meta', s.meta, 'key', s.keys -> me::text, 'dur', s.dur,
+        'created', (extract(epoch from s.created_at) * 1000)::bigint, 'expires', (extract(epoch from s.expires_at) * 1000)::bigint,
+        'seen', exists (select 1 from public.story_views v where v.story_id = s.id and v.viewer = me),
+        'views', case when s.owner = me then coalesce((select jsonb_agg(jsonb_build_object('viewer', v.viewer, 'ts', (extract(epoch from v.ts) * 1000)::bigint) order by v.ts desc)
+                   from public.story_views v where v.story_id = s.id), '[]') end
+      ) order by s.created_at) from public.stories s where public.can_see_story(s, me)), '[]'),
+    'expired', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'path', s.path)) from public.stories s where s.owner = me and s.expires_at <= now()), '[]'));
+end $$;
+
+create or replace function public.view_story(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); st public.stories;
+begin
+  select * into st from public.stories where id = (p ->> 'id')::uuid;
+  if st.id is null or st.owner = me or not public.can_see_story(st, me) then return; end if;
+  insert into public.story_views (story_id, viewer) values (st.id, me) on conflict do nothing;
+end $$;
+
+-- 自分のストーリーを消す（ファイルはアプリが先に消す）
+create or replace function public.delete_story(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.stories where owner = public.me() and id in (select (jsonb_array_elements_text(p -> 'ids'))::uuid);
 end $$;
 
 -- ---------- まとめて読み込む（ログイン後と、更新の知らせを受けたとき） ----------
@@ -564,7 +642,7 @@ declare f text;
 begin
   foreach f in array array['register','set_private','save_profile','find_user','add_friend','remove_friend','bootstrap','create_room','open_dm','invite',
                            'leave_room','ban_member','unban_member','rotate_key','rename_room','set_role','send_message','edit_message','unsend_message','mark_read',
-                           'save_push','delete_push','push_targets','push_gone','make_invite','use_invite'] loop
+                           'save_push','delete_push','push_targets','push_gone','make_invite','use_invite','post_story','list_stories','view_story','delete_story'] loop
     execute format('revoke all on function public.%I(jsonb) from public', f);
     if exists (select 1 from pg_roles where rolname = 'anon') then execute format('revoke all on function public.%I(jsonb) from anon', f); end if;
     if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('grant execute on function public.%I(jsonb) to authenticated', f); end if;
@@ -592,6 +670,30 @@ begin
   end if;
 end $$;
 
+-- ストーリーの変化をリアルタイムで受け取るための読み取り許可（中身は暗号化済み）
+drop policy if exists stories_read on public.stories;
+create policy stories_read on public.stories for select to authenticated using (public.can_see_story(stories));
+drop policy if exists story_views_read on public.story_views;
+create policy story_views_read on public.story_views for select to authenticated
+  using (exists (select 1 from public.stories s where s.id = story_id and s.owner = auth.uid()));
+
+-- ストーリーのファイル置き場（Supabase の Storage）。自分のフォルダにだけ置けて、見てよい人だけが読める
+do $$
+begin
+  if exists (select 1 from pg_namespace where nspname = 'storage') and exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'storage' and c.relname = 'buckets') then
+    insert into storage.buckets (id, name, public) values ('stories', 'stories', false) on conflict (id) do nothing;
+    drop policy if exists "stories_upload" on storage.objects;
+    create policy "stories_upload" on storage.objects for insert to authenticated
+      with check (bucket_id = 'stories' and (storage.foldername(name))[1] = auth.uid()::text and public.aal_ok());
+    drop policy if exists "stories_download" on storage.objects;
+    create policy "stories_download" on storage.objects for select to authenticated
+      using (bucket_id = 'stories' and ((storage.foldername(name))[1] = auth.uid()::text or public.can_see_story_file(name)));
+    drop policy if exists "stories_remove" on storage.objects;
+    create policy "stories_remove" on storage.objects for delete to authenticated
+      using (bucket_id = 'stories' and (storage.foldername(name))[1] = auth.uid()::text);
+  end if;
+end $$;
+
 -- ---------- リアルタイム更新の対象 ----------
 do $$
 begin
@@ -602,5 +704,7 @@ begin
     begin alter publication supabase_realtime add table public.room_keys;    exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table public.friends;      exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table public.profiles;     exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.stories;      exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.story_views;  exception when duplicate_object then null; end;
   end if;
 end $$;

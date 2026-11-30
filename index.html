@@ -175,7 +175,7 @@ form.comp .send:disabled{opacity:.4;cursor:default}
 .b2.on{background:#e3f6e9;color:#1d6b38}
 .mlist label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub);cursor:pointer;min-height:40px}
 .err{color:var(--red)!important;min-height:1.4em}
-.toast{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);background:rgba(20,24,28,.9);color:#fff;font-size:13px;padding:8px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;white-space:nowrap}
+.toast{z-index:12;position:absolute;left:50%;bottom:92px;transform:translateX(-50%);background:rgba(20,24,28,.9);color:#fff;font-size:13px;padding:8px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;white-space:nowrap}
 .toast.on{opacity:1}
 .cform[data-type=dm] .nodm,.cform:not([data-type=dm]) .only-dm,.cform:not([data-type=board]) .only-board{display:none}
 @media(prefers-reduced-motion:reduce){.dots i{animation:none}.bub,.toast{transition:none}}
@@ -315,6 +315,80 @@ a.btnlink{flex:1 1 120px;display:grid;place-items:center;min-height:44px;border-
 .card .btnrow .primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 .hidelist li{display:flex;align-items:center;gap:10px;padding:6px 4px;border-top:1px solid var(--line);font-size:14px}
 .hidelist li span{flex:1}
+
+/* ---------- ストーリー ---------- */
+.ring{display:inline-grid;place-items:center;padding:2.5px;border-radius:50%;background:conic-gradient(from 210deg,#f9ce34,#ee2a7b,#6228d7,#f9ce34);flex:none}
+.ring>.av{box-shadow:0 0 0 2.5px var(--screen)}
+.ring.seen{background:light-dark(#c9ced4,#4a4f55)}
+.meav{border:0;background:none;padding:0;border-radius:50%;cursor:pointer;display:grid}
+.ststrip{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}
+.ststrip::-webkit-scrollbar{display:none}
+.stitem{position:relative;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;width:66px;border:0;background:none;color:var(--ink);font:inherit;padding:0;cursor:pointer}
+.stitem>span:last-child{font-size:11px;max-width:66px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stitem .av{width:54px;height:54px;font-size:20px}
+.stplus{position:absolute;right:4px;top:38px;width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;font-style:normal;font-size:13px;line-height:20px;text-align:center;box-shadow:0 0 0 2px var(--screen)}
+.sthint{font-size:12px;color:var(--sub);align-self:center;margin:0}
+.choices{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.choices button{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:var(--screen);color:var(--ink);font:inherit;font-size:16px;cursor:pointer}
+.choices button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.choices svg{width:22px;height:22px}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.story{position:absolute;inset:0;z-index:8;background:#000;color:#fff;display:flex;flex-direction:column;overflow:hidden;touch-action:none}
+.story[hidden]{display:none}
+.story.pick{background:var(--screen);color:var(--ink)}
+.st-pick{display:flex;flex-direction:column;gap:12px;padding:calc(env(safe-area-inset-top) + 12px) 18px 24px;max-width:480px;width:100%;margin:0 auto;box-sizing:border-box}
+.st-pick p{margin:0;font-size:14px;color:var(--sub)}
+.st-big{position:relative;display:flex;align-items:center;gap:14px;min-height:64px;padding:0 18px;border-radius:16px;border:1px solid var(--line);background:var(--soft);font-size:17px;font-weight:700;cursor:pointer}
+.st-big svg{width:28px;height:28px;color:var(--accent)}
+.st-top{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px}
+.story.edit .st-top{position:absolute;left:0;right:0;top:0;z-index:2}
+.sp{flex:1}
+.st-x{border:0;background:rgba(0,0,0,.35);color:#fff;width:40px;height:40px;border-radius:50%;font-size:24px;line-height:1;cursor:pointer}
+.story.pick .st-x{background:var(--soft);color:var(--ink)}
+.st-tool,.st-ic{border:0;background:rgba(0,0,0,.35);color:#fff;min-width:40px;height:40px;border-radius:20px;font:inherit;font-size:17px;font-weight:700;padding:0 12px;cursor:pointer}
+.st-wrap{flex:1;min-height:0;display:grid;place-items:center;container-type:size}
+.st-stage{position:relative;width:min(100cqw,calc(100cqh * 9 / 16));height:min(100cqh,calc(100cqw * 16 / 9));background:#111;overflow:hidden;container-type:inline-size;border-radius:12px}
+.st-media{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.st-layer{position:absolute;inset:0;pointer-events:none}
+.st-text{position:absolute;transform:translate(-50%,-50%);width:max-content;max-width:86cqw;text-align:center;font-weight:800;line-height:1.25;white-space:pre-wrap;overflow-wrap:anywhere;text-shadow:0 1px 3px rgba(0,0,0,.45);pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.st-text.bg{padding:.15em .45em;border-radius:.35em;text-shadow:none}
+.st-text.sz1{font-size:5.2cqw}.st-text.sz2{font-size:7.5cqw}.st-text.sz3{font-size:11cqw}
+.st-bottom{padding:8px 10px calc(env(safe-area-inset-bottom) + 10px);display:flex;flex-direction:column;gap:8px;background:#000}
+.st-filters{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.st-chip{flex:none;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:999px;font:inherit;font-size:13px;min-height:34px;padding:0 12px;cursor:pointer}
+.st-chip.on{background:#fff;color:#000;border-color:#fff}
+.st-sendrow{display:flex;align-items:center;gap:8px}
+.st-sendrow small{flex:1;color:#aaa;font-size:11px}
+.st-send{border:0;border-radius:999px;background:var(--accent);color:#fff;font:inherit;font-weight:700;font-size:15px;min-height:44px;padding:0 22px;cursor:pointer}
+.st-send:disabled{opacity:.6}
+.st-edit{position:absolute;left:0;right:0;bottom:0;z-index:4;background:rgba(20,20,20,.96);padding:14px 14px calc(env(safe-area-inset-bottom) + 14px);display:flex;flex-direction:column;gap:10px;border-radius:18px 18px 0 0}
+.st-edit[hidden]{display:none}
+.st-edit textarea{font:inherit;font-size:17px;border-radius:12px;border:1px solid #444;background:#111;color:#fff;padding:10px;resize:none}
+.st-colors,.st-opts{display:flex;gap:8px;flex-wrap:wrap}
+.st-color{width:32px;height:32px;border-radius:50%;border:2px solid #555;cursor:pointer}
+.st-color.on{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
+.st-edit .btnrow button{color:var(--ink)}
+.story.view .st-wrap{padding:0}
+.story.view .st-stage{border-radius:0}
+.st-over{position:absolute;left:0;right:0;top:0;z-index:3;padding:calc(env(safe-area-inset-top) + 8px) 10px 0;background:linear-gradient(rgba(0,0,0,.45),transparent);pointer-events:none}
+.st-over button{pointer-events:auto}
+.st-bars{display:flex;gap:4px}
+.st-bars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.35);overflow:hidden}
+.st-bars b{display:block;height:100%;background:#fff}
+.st-head{display:flex;align-items:center;gap:8px;margin-top:8px}
+.st-head small{color:#ddd;font-size:12px}
+.st-tap{position:absolute;top:70px;bottom:70px;z-index:2;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.st-prev{left:0;width:34%}.st-next{right:0;width:66%}
+.st-load{position:absolute;inset:0;display:grid;place-items:center;color:#ccc;font-size:14px;padding:20px;text-align:center}
+.st-foot{position:absolute;left:0;right:0;bottom:0;z-index:3;display:flex;align-items:center;gap:8px;padding:10px 14px calc(env(safe-area-inset-bottom) + 12px);background:linear-gradient(transparent,rgba(0,0,0,.55))}
+.st-foot button{display:flex;align-items:center;gap:6px;border:0;background:rgba(0,0,0,.4);color:#fff;font:inherit;font-size:14px;min-height:40px;padding:0 14px;border-radius:20px;cursor:pointer}
+.st-foot svg{width:18px;height:18px}
+.st-foot .st-del{color:#ff8a8a}
+.st-panel{position:absolute;left:0;right:0;bottom:0;z-index:5;max-height:70%;overflow-y:auto;background:var(--screen);color:var(--ink);border-radius:18px 18px 0 0;padding:14px 16px calc(env(safe-area-inset-bottom) + 14px);touch-action:pan-y}
+.st-panel[hidden]{display:none}
+.st-panel .hidelist small{margin-left:auto;color:var(--sub);font-size:12px}
+.st-panel .hidelist .av{flex:none;width:34px;height:34px}
+.st-panel .hidelist li>span:not(.av){flex:1}
 </style>
 </head>
 <body>
@@ -374,7 +448,11 @@ const ICON = {
   eyeoff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7a13 13 0 0 1-2.4 3.5M6.6 6.6C4.4 8 2.8 10.2 2 12c1 2.5 5 7 10 7a9.6 9.6 0 0 0 4.8-1.3"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   leave: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
   ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
-  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/>',
+  video: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'
 };
 const ic = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
@@ -809,6 +887,7 @@ function startRealtime() {
   stopRealtime();
   rtChan = sb.channel('db-changes');
   for (const table of ['messages', 'rooms', 'room_members', 'room_keys', 'friends', 'profiles']) rtChan.on('postgres_changes', { event: '*', schema: 'public', table }, refreshSoon);
+  for (const table of ['stories', 'story_views']) rtChan.on('postgres_changes', { event: '*', schema: 'public', table }, () => setTimeout(() => loadStories(0, true), 300));
   rtChan.subscribe();
   pollTimer = setInterval(refreshSoon, 20000); // 知らせを取りこぼしたとき・追放されたときのため
 }
@@ -1148,6 +1227,7 @@ phones.innerHTML = [0, 1].map(i => `<section class="phone${i === 0 ? ' on' : ''}
       <button type="button" data-tabto="notice">${ic('bell')}<span>お知らせ</span><i id="nb${i}"></i></button>
     </nav>
     <div class="sheet" id="sheet${i}" hidden><div class="card" id="card${i}"></div></div>
+    <div class="story" id="story${i}" hidden></div>
     <div class="toast" id="toast${i}" role="status"></div>
   </div></section>`).join('');
 
@@ -1440,7 +1520,7 @@ function openProfile(i, who, confirmDel = false) {
     ? `<div class="confirm" role="alert"><p>${esc(p.name)}さんを友だちから削除しますか？<br><small>トークの履歴は残ります。</small></p><div class="btnrow"><button type="button" class="danger" data-unfriend="${who}">削除する</button><button type="button" data-unfriendno="${who}">やめる</button></div></div>`
     : `<div class="delrow"><button type="button" class="dellink" data-unfriendask="${who}">友だちから削除</button></div>`;
   showSheet(i, `<div class="pbig">${avHtml(who)}<h3>${esc(p.name)}</h3><p>${esc(p.bio || 'ひとことは未設定です')}</p><p>ID：${esc(p.uid)}</p>${bdayText(who, true) ? `<p>誕生日：${bdayText(who, true)}${daysToBday(who) === 0 ? '（今日）' : ''}</p>` : ''}</div>
-    <div class="btnrow">${fr ? '' : `<button type="button" data-addfr="${who}">友だち追加</button>`}<button type="button" class="primary" data-dm="${who}">トーク</button></div>${del}${closeBtn}`);
+    <div class="btnrow">${storiesOf(u, who).length ? `<button type="button" data-stopen="${who}">ストーリーを見る</button>` : ''}${fr ? '' : `<button type="button" data-addfr="${who}">友だち追加</button>`}<button type="button" class="primary" data-dm="${who}">トーク</button></div>${del}${closeBtn}`);
 }
 function openMyProfile(i) {
   const u = P[i].user, p = S.users[u];
@@ -1683,18 +1763,20 @@ async function openInviteLink(i, token) {
 }
 
 function renderHome(i) {
+  loadStories(i);
   const u = P[i].user, me = S.users[u], reqs = requestsFor(u), fr = IDS.filter(x => x !== u && isFriend(u, x));
   $('homebody' + i).innerHTML = `
-    <div class="htop"><div class="hleft"><div class="hcard">${avHtml(u, 'av big', true)}<div class="hinfo"><b>${esc(me.name)}</b><span>${esc(me.bio || 'ひとことは未設定です')}</span><small>ID：${esc(me.uid)}</small><small>${me.bday ? `誕生日：${bdayText(u, false)}（${me.bdayShow ? (me.bdayYear ? '年も含めて公開中' : '月日のみ公開中') : '非公開'}）` : '誕生日：未設定'}</small></div></div>
+    <div class="htop"><div class="hleft"><div class="hcard"><button type="button" class="meav" data-meav="1" aria-label="ストーリーを投稿・プロフィールを編集">${ringAv(u, u, avHtml(u, 'av big'))}</button><div class="hinfo"><b>${esc(me.name)}</b><span>${esc(me.bio || 'ひとことは未設定です')}</span><small>ID：${esc(me.uid)}</small><small>${me.bday ? `誕生日：${bdayText(u, false)}（${me.bdayShow ? (me.bdayYear ? '年も含めて公開中' : '月日のみ公開中') : '非公開'}）` : '誕生日：未設定'}</small></div></div>
     ${daysToBday(u) === 0 && me.bday ? `<p class="bnote">${CAKE}<span>お誕生日おめでとうございます！</span></p>` : ''}</div>
     <div class="hright btnrow"><button type="button" data-do="myprof">プロフィールを編集</button><button type="button" class="primary" data-addfriend="1">友だち追加</button></div></div>
+    ${storyStrip(i)}
     ${reqs.length ? `<h4>あなたを友だちに追加した人</h4>${reqs.map(x => `<div class="frow">${avHtml(x, 'av', true)}<span class="n">${esc(uname(x))}<small>友だちに追加しますか？</small></span><button type="button" class="mini primary" data-addfr="${x}">追加</button><button type="button" class="mini" data-rmreq="${x}">削除</button></div>`).join('')}` : ''}
     ${(() => {
       const soon = fr.filter(visibleBday).map(x => ({ x, n: daysToBday(x) })).filter(o => o.n <= 7).sort((a, b) => a.n - b.n);
       return soon.length ? `<h4>誕生日が近い友だち</h4>${soon.map(({ x, n }) => `<div class="frow">${avHtml(x, 'av', true)}<span class="n">${esc(uname(x))}<small>${n === 0 ? '今日が誕生日です' : n === 1 ? '明日が誕生日です' : `${n}日後が誕生日です`}（${bdayText(x, true)}）</small></span><button type="button" class="mini${n === 0 ? ' primary' : ''}" data-dm="${x}">${n === 0 ? 'お祝いする' : 'トーク'}</button></div>`).join('')}` : '';
     })()}
     <h4>友だち ${fr.length}</h4>
-    ${fr.map(x => `<button type="button" class="frow" data-prof="${x}">${avHtml(x)}<span class="n">${esc(uname(x))}<small>${bdayToday(x) ? '今日が誕生日です' : esc(S.users[x].bio || '')}</small></span>${bdayToday(x) ? CAKE : ''}</button>`).join('') || '<p class="empty">まだ友だちがいません。「友だち追加」から追加できます。</p>'}`;
+    ${fr.map(x => `<button type="button" class="frow" data-prof="${x}">${ringAv(u, x, avHtml(x))}<span class="n">${esc(uname(x))}<small>${bdayToday(x) ? '今日が誕生日です' : esc(S.users[x].bio || '')}</small></span>${bdayToday(x) ? CAKE : ''}</button>`).join('') || '<p class="empty">まだ友だちがいません。「友だち追加」から追加できます。</p>'}`;
 }
 
 function qrSvg(text) {
@@ -2509,6 +2591,348 @@ function goto(i, id) {
   el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600);
 }
 
+/* ---------- ストーリー（24時間で自動的に消える写真・動画） ----------
+   ・写真や動画は投稿する端末で暗号化してから置く。鍵は、投稿者と友だち一人ひとりの公開鍵で包んで渡す（トークと同じ仕組み）
+   ・見られるのは投稿者の友だちだけ。24時間たつと一覧から消え、ファイルも投稿者の端末が片付ける */
+const STORY_LIFE = DAY, STORY_IMG_MS = 5000, STORY_MAX_SEC = 60, STORY_MAX_BYTES = 45 * 1024 * 1024;
+const STORY_FILTERS = [['none', '通常', ''], ['mono', 'モノクロ', 'grayscale(1)'], ['sepia', 'セピア', 'sepia(.75)'], ['vivid', '鮮やか', 'saturate(1.6) contrast(1.08)'],
+  ['bright', '明るく', 'brightness(1.18) contrast(.95)'], ['cool', 'クール', 'hue-rotate(-12deg) saturate(1.15) brightness(1.03)'], ['warm', 'あたたか', 'sepia(.25) saturate(1.3)']];
+const filterCss = k => (STORY_FILTERS.find(f => f[0] === k) || STORY_FILTERS[0])[2];
+const STORY_COLORS = ['#ffffff', '#111111', '#ff3b30', '#ff9500', '#ffcc00', '#34c759', '#0a84ff', '#bf5af2'];
+const STORY_CACHE = {};        // ユーザー -> { list, at, busy }
+const STORY_MEDIA = new Map(); // ストーリーID -> { url, meta }（復号済み）
+const ED = {}, VW = {};        // 画面ごとの「編集中」「表示中」の状態
+const newId = () => { const b = rnd(16); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128; const h = [...b].map(x => x.toString(16).padStart(2, '0')).join(''); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
+const storyStore = {
+  async put(path, bytes) {
+    if (SERVER) { const { error } = await sb.storage.from('stories').upload(path, new Blob([bytes], { type: 'application/octet-stream' }), { contentType: 'application/octet-stream', upsert: false }); if (error) throw new Error(/bucket|not found/i.test(error.message) ? 'ストーリーの保存場所がありません。管理者は schema.sql を実行し直してください' : error.message); }
+    else await dbSet('story:' + path, bytes);
+  },
+  async get(path) {
+    if (SERVER) { const { data, error } = await sb.storage.from('stories').download(path); if (error || !data) throw new Error('ストーリーを読み込めませんでした'); return data.arrayBuffer(); }
+    const v = await dbGet('story:' + path); if (!v) throw new Error('ストーリーが見つかりません'); return v;
+  },
+  async del(paths) {
+    if (!paths.length) return;
+    if (SERVER) { try { await sb.storage.from('stories').remove(paths); } catch (e) { /* 次の機会に片付ける */ } }
+    else for (const p of paths) await dbDel('story:' + p);
+  }
+};
+async function fetchStories(u) {
+  if (SERVER) {
+    const d = await rpc('list_stories', {});
+    if (d.expired && d.expired.length) { // 期限が切れた自分のストーリーを片付ける
+      await storyStore.del(d.expired.map(x => x.path));
+      rpc('delete_story', { ids: d.expired.map(x => x.id) }).catch(() => {});
+    }
+    return (d.stories || []).map(x => Object.assign(x, { created: +x.created, expires: +x.expires }));
+  }
+  const now = Date.now(); S.stories = S.stories || [];
+  const old = S.stories.filter(x => x.expires <= now);
+  if (old.length) { S.stories = S.stories.filter(x => x.expires > now); storyStore.del(old.map(x => x.path)); saveSoon(); }
+  return S.stories.filter(x => x.owner === u || (x.keys[u] && S.friends[x.owner] && S.friends[x.owner].has(u))).map(x => ({
+    id: x.id, owner: x.owner, kind: x.kind, path: x.path, iv: x.iv, meta: x.meta, key: x.keys[u], dur: x.dur, created: x.created, expires: x.expires,
+    seen: !!x.views[u], views: x.owner === u ? Object.entries(x.views).map(([viewer, ts]) => ({ viewer, ts })).sort((a, b) => b.ts - a.ts) : null }));
+}
+function loadStories(i, force) {
+  const u = P[i] && P[i].user; if (!u) return;
+  const c = STORY_CACHE[u] || (STORY_CACHE[u] = { list: [], at: 0, busy: null });
+  if (c.busy) return c.busy;
+  if (!force && Date.now() - c.at < 60000) return;
+  c.at = Date.now(); // 失敗しても1分は読み直さない
+  c.busy = (async () => {
+    try { c.list = await fetchStories(u); c.at = Date.now(); } catch (e) { /* 次の機会に読み直す */ }
+    finally { c.busy = null; }
+    render();
+  })();
+  return c.busy;
+}
+const storiesOf = (u, owner) => ((STORY_CACHE[u] || {}).list || []).filter(s => s.owner === owner && s.expires > Date.now() && s.key);
+function storyOwners(u) { // ストーリーがある友だち（まだ見ていない人を先に）
+  const m = new Map();
+  for (const s of ((STORY_CACHE[u] || {}).list || [])) if (s.owner !== u && s.expires > Date.now() && s.key && S.users[s.owner]) m.set(s.owner, Math.max(m.get(s.owner) || 0, s.created));
+  return [...m.keys()].sort((a, b) => (storyUnseen(u, b) - storyUnseen(u, a)) || (m.get(b) - m.get(a)));
+}
+const storyUnseen = (u, owner) => storiesOf(u, owner).some(s => !s.seen);
+function ringAv(u, owner, html) { // ストーリーがある人のアイコンに色の輪を付ける
+  const l = storiesOf(u, owner); if (!l.length) return html;
+  return `<span class="ring${owner !== u && !storyUnseen(u, owner) ? ' seen' : ''}">${html}</span>`;
+}
+function storyStrip(i) {
+  const u = P[i].user, owners = storyOwners(u), mine = storiesOf(u, u).length;
+  const me = `<button type="button" class="stitem" ${mine ? `data-stopen="${u}"` : 'data-stpost="1"'}>${ringAv(u, u, avHtml(u))}${mine ? '' : '<i class="stplus">＋</i>'}<span>あなた</span></button>`;
+  return `<h4>ストーリー</h4><div class="ststrip">${me}${owners.map(x => `<button type="button" class="stitem" data-stopen="${x}">${ringAv(u, x, avHtml(x))}<span>${esc(uname(x))}</span></button>`).join('')}${owners.length ? '' : '<p class="sthint">友だちのストーリーはまだありません</p>'}</div>`;
+}
+const agoText = t => { const m = Math.floor((Date.now() - t) / MIN); return m < 1 ? 'たった今' : m < 60 ? `${m}分前` : `${Math.floor(m / 60)}時間前`; };
+
+/* 自分のアイコンを押したとき */
+function openMeMenu(i) {
+  const u = P[i].user, n = storiesOf(u, u).length;
+  showSheet(i, `<div class="pbig">${avHtml(u)}<h3>${esc(uname(u))}</h3></div>
+    <div class="choices">
+      <button type="button" class="primary" data-stpost="1">${ic('camera')}<span>ストーリーを投稿</span></button>
+      ${n ? `<button type="button" data-stopen="${u}">${ic('image')}<span>自分のストーリーを見る（${n}件）</span></button>` : ''}
+      <button type="button" data-do="myprof">${ic('edit')}<span>プロフィールを編集</span></button>
+    </div>${closeBtn}`);
+}
+
+/* ---- 投稿：写真・動画を選ぶ／撮る → 編集 → 投稿 ---- */
+function storyBox(i) { const el = $('story' + i); el.hidden = false; return el; }
+function closeStory(i) {
+  const ed = ED[i]; if (ed && ed.media) URL.revokeObjectURL(ed.media.url);
+  delete ED[i]; stopViewer(i);
+  const el = $('story' + i); el.hidden = true; el.innerHTML = ''; el.className = 'story';
+}
+function openStoryPick(i) {
+  closeSheet(i);
+  const el = storyBox(i); el.className = 'story pick';
+  el.innerHTML = `<div class="st-pick">
+    <div class="st-top"><b>ストーリーを投稿</b><span class="sp"></span><button type="button" class="st-x" data-stclose="1" aria-label="閉じる">×</button></div>
+    <p>24時間たつと自動で消えます。見られるのは、あなたが友だちに追加している人だけです。</p>
+    <label class="st-big">${ic('image')}<span>写真・動画を選ぶ</span><input type="file" class="vh" accept="image/*,video/*" data-stfile="1"></label>
+    <label class="st-big">${ic('camera')}<span>写真を撮る</span><input type="file" class="vh" accept="image/*" capture="environment" data-stfile="1"></label>
+    <label class="st-big">${ic('video')}<span>動画を撮る</span><input type="file" class="vh" accept="video/*" capture="environment" data-stfile="1"></label>
+    <p class="hint">動画は${STORY_MAX_SEC}秒まで・45MBまでです。</p><p class="err" id="sterr${i}" role="alert"></p></div>`;
+}
+async function prepStoryMedia(file) {
+  if (/^video\//.test(file.type) || /\.(mov|mp4|m4v|webm|3gp)$/i.test(file.name)) {
+    if (file.size > STORY_MAX_BYTES) throw new Error('動画が大きすぎます（45MBまで）。短い動画を選んでください');
+    const url = URL.createObjectURL(file);
+    const dur = await new Promise(res => { const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; v.onloadedmetadata = () => res(v.duration); v.onerror = () => res(NaN); setTimeout(() => res(NaN), 8000); v.src = url; });
+    if (dur > STORY_MAX_SEC + 0.5) { URL.revokeObjectURL(url); throw new Error(`${STORY_MAX_SEC}秒以内の動画を選んでください`); }
+    const ms = Math.round((isFinite(dur) && dur > 0 ? dur : 15) * 1000);
+    return { kind: 'video', blob: file, url, mime: file.type || 'video/mp4', dur: Math.min(61000, Math.max(1000, ms)) };
+  }
+  if (!/^image\//.test(file.type) && !/\.(jpe?g|png|heic|heif|webp|gif)$/i.test(file.name)) throw new Error('写真か動画を選んでください');
+  const src = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('この写真は読み込めませんでした')); im.src = src; });
+    const sc = Math.min(1, 1440 / Math.max(img.naturalWidth, img.naturalHeight));
+    const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(img.naturalWidth * sc)); cv.height = Math.max(1, Math.round(img.naturalHeight * sc));
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.86));
+    if (!blob) throw new Error('この写真は読み込めませんでした');
+    return { kind: 'image', blob, url: URL.createObjectURL(blob), mime: 'image/jpeg', dur: STORY_IMG_MS };
+  } finally { URL.revokeObjectURL(src); }
+}
+async function pickedStoryFile(i, file) {
+  const err = $('sterr' + i); if (err) err.textContent = '';
+  if (!file) return;
+  try { const media = await prepStoryMedia(file); ED[i] = { media, filter: 'none', texts: [], editing: null, busy: false }; openStoryEditor(i); }
+  catch (e) { const er = $('sterr' + i); if (er) er.textContent = e.message; else toast(i, e.message); }
+}
+const mediaHtml = (kind, url, filter, play) => kind === 'video'
+  ? `<video class="st-media" src="${url}" playsinline ${play === 'edit' ? 'autoplay muted loop' : ''} style="filter:${filterCss(filter)}"></video>`
+  : `<img class="st-media" src="${url}" alt="" style="filter:${filterCss(filter)}">`;
+const textsHtml = (texts, editable) => texts.map((t, k) => `<div class="st-text sz${t.size}${t.bg ? ' bg' : ''}"${editable ? ` data-stt="${k}"` : ''} style="left:${t.x}%;top:${t.y}%;color:${t.bg ? (t.color === '#ffffff' ? '#111' : '#fff') : t.color};${t.bg ? `background:${t.color === '#ffffff' ? '#fff' : t.color}` : ''}">${esc(t.t)}</div>`).join('');
+function openStoryEditor(i) {
+  const ed = ED[i], el = storyBox(i); el.className = 'story edit';
+  el.innerHTML = `<div class="st-top"><button type="button" class="st-x" data-stclose="1" aria-label="やめる">×</button><span class="sp"></span>
+      <button type="button" class="st-tool" data-sttext="new" aria-label="文字を入れる">Aa</button></div>
+    <div class="st-wrap"><div class="st-stage" id="ststage${i}">${mediaHtml(ed.media.kind, ed.media.url, ed.filter, 'edit')}<div class="st-layer" id="stlayer${i}"></div></div></div>
+    <div class="st-bottom"><div class="st-filters">${STORY_FILTERS.map(f => `<button type="button" class="st-chip${f[0] === ed.filter ? ' on' : ''}" data-stfilter="${f[0]}">${f[1]}</button>`).join('')}</div>
+      <div class="st-sendrow"><small>文字は、押すと編集・指で動かせます</small><button type="button" class="primary st-send" id="stsend${i}" data-stsend="1">投稿する</button></div></div>
+    <div class="st-edit" id="stedit${i}" hidden></div>`;
+  drawEditorTexts(i);
+}
+function drawEditorTexts(i) { const l = $('stlayer' + i); if (l && ED[i]) { l.innerHTML = textsHtml(ED[i].texts, true); fitTexts(l); } }
+// 文字が枠からはみ出さないように、はみ出す分だけ内側へずらす
+function fitTexts(layer) {
+  if (!layer) return; const L = layer.getBoundingClientRect(); if (!L.width) return;
+  layer.querySelectorAll('.st-text').forEach(el => {
+    el.style.marginLeft = el.style.marginTop = '0px';
+    const r = el.getBoundingClientRect(); let dx = 0, dy = 0;
+    if (r.width >= L.width) dx = L.left + L.width / 2 - (r.left + r.width / 2); else if (r.left < L.left) dx = L.left - r.left; else if (r.right > L.right) dx = L.right - r.right;
+    if (r.top < L.top) dy = L.top - r.top; else if (r.bottom > L.bottom) dy = L.bottom - r.bottom;
+    el.style.marginLeft = dx + 'px'; el.style.marginTop = dy + 'px';
+  });
+}
+function openTextEdit(i, k) {
+  const ed = ED[i]; if (!ed) return;
+  if (k === 'new') { ed.texts.push({ t: '', x: 50, y: 40, color: '#ffffff', size: 2, bg: false }); k = ed.texts.length - 1; ed.isNew = true; } else { k = +k; ed.isNew = false; }
+  ed.editing = k; const t = ed.texts[k], box = $('stedit' + i);
+  box.hidden = false;
+  box.innerHTML = `<textarea maxlength="200" rows="3" placeholder="文字を入力" aria-label="ストーリーに入れる文字">${esc(t.t)}</textarea>
+    <div class="st-colors">${STORY_COLORS.map(c => `<button type="button" class="st-color${c === t.color ? ' on' : ''}" style="background:${c}" data-stcolor="${c}" aria-label="色"></button>`).join('')}</div>
+    <div class="st-opts"><button type="button" class="st-chip${t.size === 1 ? ' on' : ''}" data-stsize="1">小</button><button type="button" class="st-chip${t.size === 2 ? ' on' : ''}" data-stsize="2">中</button><button type="button" class="st-chip${t.size === 3 ? ' on' : ''}" data-stsize="3">大</button><button type="button" class="st-chip${t.bg ? ' on' : ''}" data-stbg="1">背景</button></div>
+    <div class="btnrow"><button type="button" data-sttextdel="1">${ed.isNew ? 'やめる' : '文字を消す'}</button><button type="button" class="primary" data-sttextok="1">完了</button></div>`;
+  setTimeout(() => box.querySelector('textarea').focus(), 50);
+}
+function closeTextEdit(i, keep) {
+  const ed = ED[i]; if (!ed || ed.editing == null) return;
+  const box = $('stedit' + i), t = ed.texts[ed.editing], v = box.querySelector('textarea').value.trim();
+  if (!keep || !v) ed.texts.splice(ed.editing, 1); else t.t = v;
+  ed.editing = null; box.hidden = true; box.innerHTML = ''; drawEditorTexts(i);
+}
+async function sendStory(i) {
+  const ed = ED[i]; if (!ed || ed.busy) return;
+  const btn = $('stsend' + i); ed.busy = true; btn.disabled = true; btn.textContent = '投稿中…';
+  try {
+    const u = P[i].user, id = newId(), path = u + '/' + id + '.bin', m = ed.media;
+    const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+    const iv = rnd(12);
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc8.encode('story|' + id) }, key, await m.blob.arrayBuffer());
+    const meta = await seal(key, JSON.stringify({ filter: ed.filter, texts: ed.texts, mime: m.mime }), enc8.encode('story-meta|' + id));
+    const keys = {};
+    for (const x of [u, ...S.friends[u]]) if (usr(x).pub) keys[x] = await wrapFor(key, usr(x).pub);
+    await storyStore.put(path, ct);
+    if (SERVER) { try { await rpc('post_story', { id, kind: m.kind, path, iv: b64(iv), meta, keys, dur: m.dur }); } catch (e) { storyStore.del([path]); throw e; } }
+    else { S.stories = S.stories || []; S.stories.push({ id, owner: u, kind: m.kind, path, iv: b64(iv), meta, keys, dur: m.dur, created: Date.now(), expires: Date.now() + STORY_LIFE, views: {} }); saveSoon(); }
+    closeStory(i); toast(i, 'ストーリーを投稿しました。24時間で自動的に消えます');
+    P.forEach((q, k) => { if (q.user) loadStories(k, true); });
+  } catch (e) { toast(i, '投稿できませんでした：' + errText(e)); const b = $('stsend' + i); if (b) { b.disabled = false; b.textContent = '投稿する'; } }
+  finally { if (ED[i]) ED[i].busy = false; }
+}
+// 文字を指で動かす（少ししか動かなければ「押した」として編集を開く）
+let stDrag = null;
+phones.addEventListener('pointerdown', e => {
+  const t = e.target.closest('.st-text[data-stt]'); if (!t) return;
+  const i = +t.closest('.phone').dataset.i, stage = $('ststage' + i); if (!ED[i] || !stage) return;
+  e.preventDefault(); t.setPointerCapture(e.pointerId);
+  stDrag = { i, k: +t.dataset.stt, el: t, x0: e.clientX, y0: e.clientY, moved: false, rect: stage.getBoundingClientRect() };
+});
+phones.addEventListener('pointermove', e => {
+  if (!stDrag) return;
+  const d = stDrag, t = ED[d.i] && ED[d.i].texts[d.k]; if (!t) return;
+  if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 6) d.moved = true;
+  if (!d.moved) return;
+  t.x = Math.min(95, Math.max(5, (e.clientX - d.rect.left) / d.rect.width * 100));
+  t.y = Math.min(95, Math.max(5, (e.clientY - d.rect.top) / d.rect.height * 100));
+  d.el.style.left = t.x + '%'; d.el.style.top = t.y + '%'; d.el.style.marginLeft = d.el.style.marginTop = '0px';
+});
+['pointerup', 'pointercancel'].forEach(ev => phones.addEventListener(ev, e => {
+  if (!stDrag) return; const d = stDrag; stDrag = null;
+  if (!d.moved && ev === 'pointerup') { eatStoryClick = true; openTextEdit(d.i, d.k); }
+  else fitTexts($('stlayer' + d.i));
+}));
+let eatStoryClick = false;
+
+/* ---- 見る ---- */
+function openStoryViewer(i, owner) {
+  const u = P[i].user; closeSheet(i);
+  const queue = owner === u ? [u] : storyOwners(u);
+  let oi = queue.indexOf(owner); if (oi < 0) { queue.unshift(owner); oi = 0; }
+  VW[i] = { queue, oi, k: 0, el: null, raf: 0, elapsed: 0, last: 0, paused: false, held: 0, muted: false, token: 0 };
+  showOwner(i, true);
+}
+function showOwner(i, first) {
+  const v = VW[i], u = P[i].user, list = storiesOf(u, v.queue[v.oi]);
+  if (!list.length) return nextOwner(i);
+  v.list = list;
+  v.k = first !== false && v.queue[v.oi] !== u ? Math.max(0, list.findIndex(s => !s.seen)) : 0;
+  if (v.k < 0 || v.k >= list.length) v.k = 0;
+  showStoryItem(i);
+}
+function nextOwner(i) { const v = VW[i]; v.oi++; if (v.oi >= v.queue.length) return closeStory(i); showOwner(i, true); }
+function stopViewer(i) { const v = VW[i]; if (!v) return; cancelAnimationFrame(v.raf); const vid = $('story' + i).querySelector('video'); if (vid) vid.pause(); delete VW[i]; render(); }
+async function showStoryItem(i) {
+  const v = VW[i]; if (!v) return;
+  cancelAnimationFrame(v.raf);
+  const u = P[i].user, s = v.list[v.k], owner = s.owner, own = owner === u, tok = ++v.token;
+  v.elapsed = 0; v.last = performance.now(); v.paused = false; v.failed = false;
+  const el = storyBox(i); el.className = 'story view';
+  el.innerHTML = `<div class="st-wrap"><div class="st-stage" id="ststage${i}"><div class="st-load">読み込み中…</div></div></div>
+    <div class="st-over">
+      <div class="st-bars">${v.list.map((_, j) => `<i><b style="width:${j < v.k ? 100 : 0}%"${j === v.k ? ` id="stbar${i}"` : ''}></b></i>`).join('')}</div>
+      <div class="st-head">${avHtml(owner, 'av sm')}<b>${esc(own ? 'あなた' : uname(owner))}</b><small>${agoText(s.created)}</small><span class="sp"></span>
+        ${s.kind === 'video' ? `<button type="button" class="st-ic" data-stmute="1" id="stmute${i}" aria-label="音">${v.muted ? '🔇' : '🔊'}</button>` : ''}
+        <button type="button" class="st-x" data-stclose="1" aria-label="閉じる">×</button></div>
+    </div>
+    <button type="button" class="st-tap st-prev" data-stprev="1" aria-label="前へ"></button><button type="button" class="st-tap st-next" data-stnext="1" aria-label="次へ"></button>
+    ${own ? `<div class="st-foot"><button type="button" data-stviews="1">${ic('people')}<span>既読 ${(s.views || []).length}人</span></button><span class="sp"></span><button type="button" class="st-del" data-stdel="1">${ic('trash')}<span>削除</span></button></div>` : ''}
+    <div class="st-panel" id="stpanel${i}" hidden></div>`;
+  try {
+    let got = STORY_MEDIA.get(s.id);
+    if (!got) {
+      const key = await unwrapRoom(s.key, SESS[u].priv);
+      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(s.iv), additionalData: enc8.encode('story|' + s.id) }, key, await storyStore.get(s.path));
+      const meta = JSON.parse(await openBox(key, s.meta, enc8.encode('story-meta|' + s.id)));
+      got = { url: URL.createObjectURL(new Blob([plain], { type: meta.mime || (s.kind === 'video' ? 'video/mp4' : 'image/jpeg') })), meta };
+      STORY_MEDIA.set(s.id, got);
+    }
+    if (!VW[i] || VW[i].token !== tok) return;
+    const stage = $('ststage' + i);
+    stage.innerHTML = mediaHtml(s.kind, got.url, got.meta.filter, 'view') + `<div class="st-layer">${textsHtml(got.meta.texts || [], false)}</div>`;
+    fitTexts(stage.querySelector('.st-layer'));
+    if (s.kind === 'video') {
+      const vid = stage.querySelector('video'); vid.muted = v.muted;
+      vid.addEventListener('ended', () => { if (VW[i] && VW[i].token === tok) stNext(i); });
+      vid.addEventListener('error', () => { v.failed = true; stage.insertAdjacentHTML('beforeend', '<div class="st-load">この端末では再生できない形式の動画です</div>'); });
+      vid.play().catch(() => { vid.muted = true; v.muted = true; const mb = $('stmute' + i); if (mb) mb.textContent = '🔇'; vid.play().catch(() => {}); });
+    }
+    if (!own && !s.seen) {
+      s.seen = true;
+      if (SERVER) rpc('view_story', { id: s.id }).catch(() => {});
+      else { const x = (S.stories || []).find(z => z.id === s.id); if (x) { x.views[u] = Date.now(); saveSoon(); } }
+    }
+  } catch (e) { if (VW[i] && VW[i].token === tok) { $('ststage' + i).innerHTML = `<div class="st-load">${esc(e.message || '読み込めませんでした')}</div>`; v.failed = true; } }
+  v.last = performance.now();
+  const step = now => {
+    const w = VW[i]; if (!w || w.token !== tok) return;
+    const vid = s.kind === 'video' && !w.failed ? $('ststage' + i).querySelector('video') : null;
+    let prog;
+    if (vid) prog = vid.duration ? vid.currentTime / vid.duration : 0;
+    else { if (!w.paused) w.elapsed += now - w.last; prog = w.elapsed / (s.kind === 'video' ? 5000 : STORY_IMG_MS); }
+    w.last = now;
+    const bar = $('stbar' + i); if (bar) bar.style.width = Math.min(100, prog * 100) + '%';
+    if (!vid && prog >= 1) return stNext(i);
+    w.raf = requestAnimationFrame(step);
+  };
+  v.raf = requestAnimationFrame(step);
+}
+function stNext(i) { const v = VW[i]; if (!v) return; if (v.k + 1 < v.list.length) { v.k++; showStoryItem(i); } else nextOwner(i); }
+function stPrev(i) {
+  const v = VW[i]; if (!v) return;
+  if (v.k > 0) { v.k--; return showStoryItem(i); }
+  if (v.oi > 0) { v.oi--; const l = storiesOf(P[i].user, v.queue[v.oi]); if (l.length) { v.list = l; v.k = l.length - 1; return showStoryItem(i); } }
+  showStoryItem(i);
+}
+function stPause(i, on) {
+  const v = VW[i]; if (!v) return; v.paused = on; v.last = performance.now();
+  const vid = $('ststage' + i) && $('ststage' + i).querySelector('video');
+  if (vid && !v.failed) { if (on) vid.pause(); else vid.play().catch(() => {}); }
+}
+function showStoryPanel(i, html) { stPause(i, true); const p = $('stpanel' + i); p.hidden = false; p.innerHTML = html + `<div class="btnrow"><button type="button" data-stpanelclose="1">閉じる</button></div>`; }
+async function deleteStory(i) {
+  const v = VW[i]; if (!v) return; const s = v.list[v.k];
+  try {
+    await storyStore.del([s.path]);
+    if (SERVER) await rpc('delete_story', { ids: [s.id] }); else { S.stories = (S.stories || []).filter(x => x.id !== s.id); saveSoon(); }
+    const c = STORY_CACHE[P[i].user]; if (c) c.list = c.list.filter(x => x.id !== s.id);
+    toast(i, 'ストーリーを削除しました');
+    v.list = v.list.filter(x => x.id !== s.id);
+    if (!v.list.length) return closeStory(i);
+    v.k = Math.min(v.k, v.list.length - 1); showStoryItem(i);
+  } catch (e) { toast(i, '削除できませんでした：' + errText(e)); }
+}
+// ストーリー画面の操作
+phones.addEventListener('click', e => {
+  const box = e.target.closest('.story'); if (!box) return;
+  if (eatStoryClick) { eatStoryClick = false; return; }
+  const i = +box.closest('.phone').dataset.i, b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if (d.stclose) closeStory(i);
+  else if (d.sttext) openTextEdit(i, d.sttext);
+  else if (d.stfilter) { ED[i].filter = d.stfilter; box.querySelectorAll('[data-stfilter]').forEach(x => x.classList.toggle('on', x === b)); box.querySelector('.st-media').style.filter = filterCss(d.stfilter); }
+  else if (d.stcolor) { ED[i].texts[ED[i].editing].color = d.stcolor; box.querySelectorAll('[data-stcolor]').forEach(x => x.classList.toggle('on', x === b)); }
+  else if (d.stsize) { ED[i].texts[ED[i].editing].size = +d.stsize; box.querySelectorAll('[data-stsize]').forEach(x => x.classList.toggle('on', x === b)); }
+  else if (d.stbg) { const t = ED[i].texts[ED[i].editing]; t.bg = !t.bg; b.classList.toggle('on', t.bg); }
+  else if (d.sttextok) closeTextEdit(i, true);
+  else if (d.sttextdel) closeTextEdit(i, false);
+  else if (d.stsend) sendStory(i);
+  else if (d.stnext) { if (Date.now() - (VW[i] ? VW[i].held : 0) > 350) stNext(i); }
+  else if (d.stprev) { if (Date.now() - (VW[i] ? VW[i].held : 0) > 350) stPrev(i); }
+  else if (d.stmute) { const v = VW[i]; v.muted = !v.muted; const vid = box.querySelector('video'); if (vid) vid.muted = v.muted; b.textContent = v.muted ? '🔇' : '🔊'; }
+  else if (d.stviews) { const s = VW[i].list[VW[i].k]; showStoryPanel(i, `<h3>見た人（${(s.views || []).length}人）</h3>${(s.views || []).length ? `<ul class="hidelist">${s.views.map(x => `<li>${avHtml(x.viewer, 'av sm')}<span>${esc(uname(x.viewer))}</span><small>${agoText(x.ts)}</small></li>`).join('')}</ul>` : '<p class="hint">まだ誰も見ていません</p>'}`); }
+  else if (d.stdel) showStoryPanel(i, `<h3>このストーリーを削除しますか？</h3><p class="hint">削除すると、友だちも見られなくなります。</p><div class="btnrow"><button type="button" class="danger" data-stdelok="1">削除する</button></div>`);
+  else if (d.stdelok) deleteStory(i);
+  else if (d.stpanelclose) { const p = $('stpanel' + i); p.hidden = true; p.innerHTML = ''; stPause(i, false); }
+});
+// 押し続けている間は止める
+phones.addEventListener('pointerdown', e => { const t = e.target.closest('.st-tap'); if (!t) return; const i = +t.closest('.phone').dataset.i; if (!VW[i]) return; VW[i].downAt = Date.now(); VW[i].holdTimer = setTimeout(() => { if (VW[i]) { VW[i].held = Date.now(); stPause(i, true); } }, 250); });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => phones.addEventListener(ev, e => { const t = e.target.closest && e.target.closest('.st-tap'); if (!t) return; const i = +t.closest('.phone').dataset.i, v = VW[i]; if (!v) return; clearTimeout(v.holdTimer); if (v.paused && v.held && Date.now() - v.held < 60000 && $('stpanel' + i).hidden) stPause(i, false); }));
+phones.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.stfile) { const i = +t.closest('.phone').dataset.i; pickedStoryFile(i, t.files && t.files[0]); t.value = ''; } });
+
 /* ---------- クリック ---------- */
 let press = null, lastLong = 0, eatClick = false;
 phones.addEventListener('click', e => {
@@ -2549,6 +2973,9 @@ phones.addEventListener('click', e => {
   else if (d.settings) openSettings(i);
   else if (d.info) openInfo(i);
   else if (d.prof) openProfile(i, d.prof);
+  else if (d.meav) openMeMenu(i);
+  else if (d.stpost) openStoryPick(i);
+  else if (d.stopen) openStoryViewer(i, d.stopen);
   else if (d.unfriendask) openProfile(i, d.unfriendask, true);
   else if (d.unfriendno) openProfile(i, d.unfriendno);
   else if (d.dm) startDm(i, d.dm);
@@ -2577,7 +3004,7 @@ phones.addEventListener('click', e => {
   else if (d.readnow) { unreadIn(p.room, p.user).forEach(m => m.readBy.add(p.user)); pushRead(p.room); render(); }
   else if (t.id === 'nr' + i) { p.noReply = !p.noReply; t.setAttribute('aria-pressed', String(p.noReply)); }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') P.forEach((p, i) => closeSheet(i)); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') P.forEach((p, i) => { if (!$('story' + i).hidden) closeStory(i); else closeSheet(i); }); });
 
 /* メニュー：PCは右クリック（キーボードはメニューキー／Shift+F10）、スマホは長押し */
 const target = e => e.target.closest?.('[data-m],[data-rm]');
