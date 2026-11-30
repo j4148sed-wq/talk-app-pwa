@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>ゆるり</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06c755">
@@ -49,7 +49,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .bar small{display:block;font-size:12px;color:var(--sub);font-weight:400;overflow:hidden;text-overflow:ellipsis}
 .ic{border:0;background:none;color:var(--ink);width:40px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none;padding:0}
 .ic svg{width:22px;height:22px}
-.back{font-size:28px;line-height:1;width:32px}
+.back{font-size:28px;line-height:1;min-width:32px;width:auto;display:inline-flex;align-items:center;gap:2px}
+.backn:empty{display:none}
+.backn{display:inline-block;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--soft);color:var(--ink);font-size:12px;font-weight:700;line-height:20px;text-align:center;box-sizing:border-box}
 .view{flex:1;display:flex;flex-direction:column;min-height:0}
 .view[hidden]{display:none}
 .rows{flex:1;overflow-y:auto}
@@ -317,9 +319,13 @@ a.btnlink{flex:1 1 120px;display:grid;place-items:center;min-height:44px;border-
 .hidelist li span{flex:1}
 
 /* ---------- ストーリー ---------- */
-.ring{display:inline-grid;place-items:center;padding:2.5px;border-radius:50%;background:conic-gradient(from 210deg,#f9ce34,#ee2a7b,#6228d7,#f9ce34);flex:none}
+.ring{display:inline-grid;place-items:center;padding:3px;border-radius:50%;background:#06c755;flex:none}
+@keyframes slideL{from{transform:translateX(36px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes slideR{from{transform:translateX(-36px);opacity:.4}to{transform:none;opacity:1}}
+.view.slide-l{animation:slideL .2s ease-out}.view.slide-r{animation:slideR .2s ease-out}
+@media (prefers-reduced-motion:reduce){.view.slide-l,.view.slide-r{animation:none}}
 .ring>.av{box-shadow:0 0 0 2.5px var(--screen)}
-.ring.seen{background:light-dark(#c9ced4,#4a4f55)}
+.ring.seen{background:light-dark(#b9bfc6,#5a6067)}
 .meav{border:0;background:none;padding:0;border-radius:50%;cursor:pointer;display:grid}
 .ststrip{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:none}
 .ststrip::-webkit-scrollbar{display:none}
@@ -1203,7 +1209,7 @@ phones.innerHTML = [0, 1].map(i => `<section class="phone${i === 0 ? ' on' : ''}
     </div>
     <div class="view" id="talk${i}" hidden>
       <div class="bar">
-        <button class="ic back" type="button" data-back="1" aria-label="トーク一覧に戻る">‹</button>
+        <button class="ic back" type="button" data-back="1" aria-label="トーク一覧に戻る">‹<span class="backn" id="bn${i}"></span></button>
         <span id="rav${i}"></span><h2 id="title${i}"></h2>
         <button class="ic" type="button" data-info="1" aria-label="メンバー・トーク情報">${ic('people')}</button>
         <button class="ic" type="button" data-settings="1" aria-label="設定">${ic('gear')}</button>
@@ -1359,11 +1365,18 @@ function render() {
     document.querySelectorAll(`#nav${i} [aria-current]`).forEach(b => b.setAttribute('aria-current', 'page'));
     const unread = S.rooms.filter(x => x.members.includes(p.user)).reduce((n, x) => n + unreadIn(x.id, p.user).length, 0);
     $('hb' + i).textContent = ''; $('tb' + i).textContent = unread || '';
+    // トークを開いているときは、ほかのトークの未読の数を戻る矢印の横に出す
+    const other = r ? unread - unreadIn(r.id, p.user).length : 0;
+    $('bn' + i).textContent = other > 99 ? '99+' : other > 0 ? String(other) : '';
+    $('bn' + i).closest('.back').setAttribute('aria-label', other > 0 ? `トーク一覧に戻る（未読${other}件）` : 'トーク一覧に戻る');
+    if (i === 0) setIconBadge(p.user ? unread : 0);
+    const lg = $('log' + i); if (logRO && !lg.dataset.ro) { logRO.observe(lg); lg.dataset.ro = '1'; }
     if (r) renderTalk(i, r); else if (home) renderHome(i); else if (notice) renderNotice(i); else renderList(i);
     if (split) { renderList(i); $('rows' + i).querySelectorAll('.row').forEach(b => b.classList.toggle('cur', b.dataset.open === p.room)); }
     $('nb' + i).textContent = noticeBadge(p.user) || '';
   });
   checkPending();
+  syncViewing();
   saveSoon();
 }
 
@@ -2164,6 +2177,7 @@ async function finishLogin(i, u, wrapKey, key) {
 function logout(i, why) {
   const u = P[i].user; if (!u) return;
   forgetDevice(i); // この端末に保存したログイン状態と鍵も消す
+  if (i === 0) { setIconBadge(0); if (SERVER && viewingNow) rpc('set_viewing', { room: null }).catch(() => {}); viewingNow = null; }
   setTyping(u, null); closeSheet(i);
   delete SESS[u]; // 秘密鍵・トーク鍵・復号した本文を端末から消す
   if (SERVER) {
@@ -2625,14 +2639,15 @@ async function fetchStories(u) {
       await storyStore.del(d.expired.map(x => x.path));
       rpc('delete_story', { ids: d.expired.map(x => x.id) }).catch(() => {});
     }
-    return (d.stories || []).map(x => Object.assign(x, { created: +x.created, expires: +x.expires }));
+    const mine = ownSeen(u);
+    return (d.stories || []).map(x => Object.assign(x, { created: +x.created, expires: +x.expires }, x.owner === u ? { seen: mine.has(x.id) } : {}));
   }
   const now = Date.now(); S.stories = S.stories || [];
   const old = S.stories.filter(x => x.expires <= now);
   if (old.length) { S.stories = S.stories.filter(x => x.expires > now); storyStore.del(old.map(x => x.path)); saveSoon(); }
   return S.stories.filter(x => x.owner === u || (x.keys[u] && S.friends[x.owner] && S.friends[x.owner].has(u))).map(x => ({
     id: x.id, owner: x.owner, kind: x.kind, path: x.path, iv: x.iv, meta: x.meta, key: x.keys[u], dur: x.dur, created: x.created, expires: x.expires,
-    seen: !!x.views[u], views: x.owner === u ? Object.entries(x.views).map(([viewer, ts]) => ({ viewer, ts })).sort((a, b) => b.ts - a.ts) : null }));
+    seen: x.owner === u ? ownSeen(u).has(x.id) : !!x.views[u], views: x.owner === u ? Object.entries(x.views).map(([viewer, ts]) => ({ viewer, ts })).sort((a, b) => b.ts - a.ts) : null }));
 }
 function loadStories(i, force) {
   const u = P[i] && P[i].user; if (!u) return;
@@ -2654,9 +2669,13 @@ function storyOwners(u) { // ストーリーがある友だち（まだ見てい
   return [...m.keys()].sort((a, b) => (storyUnseen(u, b) - storyUnseen(u, a)) || (m.get(b) - m.get(a)));
 }
 const storyUnseen = (u, owner) => storiesOf(u, owner).some(s => !s.seen);
-function ringAv(u, owner, html) { // ストーリーがある人のアイコンに色の輪を付ける
+// 自分のストーリーを自分で見たかどうか（この端末に覚えておく）
+const ownSeenKey = u => 'talkapp-ownseen:' + u;
+function ownSeen(u) { try { return new Set(JSON.parse(localStorage.getItem(ownSeenKey(u)) || '[]')); } catch (e) { return new Set(); } }
+function markOwnSeen(u, id) { try { const st = ownSeen(u); st.add(id); localStorage.setItem(ownSeenKey(u), JSON.stringify([...st].slice(-60))); } catch (e) { /* 覚えられなくても見られる */ } }
+function ringAv(u, owner, html) { // ストーリーがある人のアイコンに輪を付ける：まだ見ていないものがあれば緑、全部見たら灰色
   const l = storiesOf(u, owner); if (!l.length) return html;
-  return `<span class="ring${owner !== u && !storyUnseen(u, owner) ? ' seen' : ''}">${html}</span>`;
+  return `<span class="ring${storyUnseen(u, owner) ? '' : ' seen'}">${html}</span>`;
 }
 function storyStrip(i) {
   const u = P[i].user, owners = storyOwners(u), mine = storiesOf(u, u).length;
@@ -2860,6 +2879,7 @@ async function showStoryItem(i) {
       vid.addEventListener('error', () => { v.failed = true; stage.insertAdjacentHTML('beforeend', '<div class="st-load">この端末では再生できない形式の動画です</div>'); });
       vid.play().catch(() => { vid.muted = true; v.muted = true; const mb = $('stmute' + i); if (mb) mb.textContent = '🔇'; vid.play().catch(() => {}); });
     }
+    if (own && !s.seen) { s.seen = true; markOwnSeen(u, s.id); }
     if (!own && !s.seen) {
       s.seen = true;
       if (SERVER) rpc('view_story', { id: s.id }).catch(() => {});
@@ -2932,6 +2952,54 @@ phones.addEventListener('click', e => {
 phones.addEventListener('pointerdown', e => { const t = e.target.closest('.st-tap'); if (!t) return; const i = +t.closest('.phone').dataset.i; if (!VW[i]) return; VW[i].downAt = Date.now(); VW[i].holdTimer = setTimeout(() => { if (VW[i]) { VW[i].held = Date.now(); stPause(i, true); } }, 250); });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => phones.addEventListener(ev, e => { const t = e.target.closest && e.target.closest('.st-tap'); if (!t) return; const i = +t.closest('.phone').dataset.i, v = VW[i]; if (!v) return; clearTimeout(v.holdTimer); if (v.paused && v.held && Date.now() - v.held < 60000 && $('stpanel' + i).hidden) stPause(i, false); }));
 phones.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.stfile) { const i = +t.closest('.phone').dataset.i; pickedStoryFile(i, t.files && t.files[0]); t.value = ''; } });
+
+/* アプリのアイコンに未読の数を出す（ホーム画面に追加したアプリ・対応している端末だけ） */
+let iconBadgeNow = -1;
+function setIconBadge(n) {
+  if (!fitMode() || !('setAppBadge' in navigator) || n === iconBadgeNow) return;
+  iconBadgeNow = n;
+  (n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+}
+/* いま開いているトークをサーバーに知らせる。見ている間は、そのトークの通知は届かない（ほかのトークの通知は届く） */
+let viewingNow = null, viewingAt = 0;
+function syncViewing(force) {
+  if (!SERVER || !sb) return;
+  const want = P[0] && P[0].user && P[0].room && document.visibilityState === 'visible' ? P[0].room : null;
+  if (!force && want === viewingNow && (!want || Date.now() - viewingAt < 15000)) return;
+  if (!P[0] || !P[0].user) { viewingNow = null; return; }
+  viewingNow = want; viewingAt = Date.now();
+  rpc('set_viewing', { room: want }).catch(() => { viewingAt = 0; });
+}
+setInterval(syncViewing, 5000);
+document.addEventListener('visibilitychange', () => syncViewing(true));
+/* キーボードが出てトークの欄が縮んだら、いちばん下を見ていたときは下に合わせる（キーボードがトークを押し上げる形） */
+const logRO = 'ResizeObserver' in window ? new ResizeObserver(es => es.forEach(e => { const el = e.target; if (el.dataset.bottom !== '0') el.scrollTop = el.scrollHeight; })) : null;
+document.addEventListener('scroll', e => { const el = e.target; if (el && el.classList && el.classList.contains('log')) el.dataset.bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40 ? '1' : '0'; }, true);
+
+/* 左右にスワイプして、ホーム・トーク・お知らせを切り替える（トークを開いているときや、画面が重なっているときは使わない） */
+const TAB_ORDER = ['home', 'talk', 'notice'];
+let swipe0 = null;
+phones.addEventListener('touchstart', e => {
+  swipe0 = null;
+  if (e.touches.length !== 1) return;
+  const ph = e.target.closest('.phone'); if (!ph) return;
+  const i = +ph.dataset.i, p = P[i];
+  if (!p.user || p.room || !$('sheet' + i).hidden || !$('story' + i).hidden) return;
+  if (e.target.closest('input,textarea,select,.ststrip,.pins,.seg,[data-noswipe]')) return; // 横にスクロールする場所や入力欄では切り替えない
+  const t = e.touches[0]; swipe0 = { i, x: t.clientX, y: t.clientY, at: Date.now() };
+}, { passive: true });
+phones.addEventListener('touchend', e => {
+  const s0 = swipe0; swipe0 = null; if (!s0) return;
+  const t = e.changedTouches[0], dx = t.clientX - s0.x, dy = t.clientY - s0.y;
+  if (Date.now() - s0.at > 700 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+  const p = P[s0.i]; if (p.room) return;
+  const k = TAB_ORDER.indexOf(p.tab || 'talk'), n = k + (dx < 0 ? 1 : -1);
+  if (n < 0 || n >= TAB_ORDER.length) return;
+  p.tab = TAB_ORDER[n]; eatClick = true; setTimeout(() => { eatClick = false; }, 400);
+  render();
+  const v = $({ home: 'home', talk: 'list', notice: 'notice' }[p.tab] + s0.i);
+  v.classList.remove('slide-l', 'slide-r'); void v.offsetWidth; v.classList.add(dx < 0 ? 'slide-l' : 'slide-r');
+}, { passive: true });
 
 /* ---------- クリック ---------- */
 let press = null, lastLong = 0, eatClick = false;

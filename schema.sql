@@ -62,6 +62,8 @@ create table if not exists public.room_members (
   last_read timestamptz not null default now(),
   primary key (room_id, user_id)
 );
+-- いまこのトークを開いて見ている（この時刻まで）。見ている間は、このトークの通知を送らない
+alter table public.room_members add column if not exists viewing_until timestamptz;
 
 create table if not exists public.room_keys (
   room_id uuid not null references public.rooms on delete cascade,
@@ -619,9 +621,22 @@ begin
     'title', case when r.type = 'dm' then public.uname(me) else r.name end,
     'body', case when r.type = 'dm' then '新しいメッセージがあります' else public.uname(me) || 'さんからメッセージがあります' end,
     'room', r.id,
-    'subs', coalesce((select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
+    'subs', coalesce((select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth,
+                        -- アプリのアイコンに出す未読の数
+                        'badge', (select count(*) from public.messages m2 join public.room_members r2 on r2.room_id = m2.room_id and r2.user_id = s.user_id
+                                  where m2.kind = 'user' and m2.sender is distinct from s.user_id and not m2.unsent and m2.ts > r2.last_read)))
                       from public.push_subs s join public.room_members rm on rm.user_id = s.user_id
-                      where rm.room_id = r.id and s.user_id <> me), '[]'));
+                      where rm.room_id = r.id and s.user_id <> me
+                        and (rm.viewing_until is null or rm.viewing_until < now())), '[]'));
+end $$;
+
+-- いま開いているトークを知らせる（そのトークの通知は止まる）。room が空なら「どのトークも見ていない」
+create or replace function public.set_viewing(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); rid uuid := nullif(p ->> 'room', '')::uuid;
+begin
+  update public.room_members set viewing_until = null where user_id = me and viewing_until is not null and (rid is null or room_id <> rid);
+  if rid is not null then update public.room_members set viewing_until = now() + interval '40 seconds' where user_id = me and room_id = rid; end if;
 end $$;
 
 -- 届かなくなった端末（ブラウザ側で通知を解除した等）を消す
@@ -642,7 +657,7 @@ declare f text;
 begin
   foreach f in array array['register','set_private','save_profile','find_user','add_friend','remove_friend','bootstrap','create_room','open_dm','invite',
                            'leave_room','ban_member','unban_member','rotate_key','rename_room','set_role','send_message','edit_message','unsend_message','mark_read',
-                           'save_push','delete_push','push_targets','push_gone','make_invite','use_invite','post_story','list_stories','view_story','delete_story'] loop
+                           'save_push','delete_push','push_targets','push_gone','make_invite','use_invite','post_story','list_stories','view_story','delete_story','set_viewing'] loop
     execute format('revoke all on function public.%I(jsonb) from public', f);
     if exists (select 1 from pg_roles where rolname = 'anon') then execute format('revoke all on function public.%I(jsonb) from anon', f); end if;
     if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('grant execute on function public.%I(jsonb) to authenticated', f); end if;

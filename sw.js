@@ -2,7 +2,7 @@
    ・アプリ本体とアイコンをインストール時に保存し、電波がなくても起動できるようにする
    ・外部ライブラリとフォントは、初回に読み込んだものを保存して再利用する
    アプリを更新したら、VERSION の数字を上げてください（古い保存データが入れ替わります） */
-const VERSION = 'v11';
+const VERSION = 'v13';
 const APP_CACHE = 'talk-app-' + VERSION;
 const CDN_CACHE = 'talk-cdn-' + VERSION;
 const APP_FILES = [
@@ -71,15 +71,18 @@ self.addEventListener('fetch', event => {
 self.addEventListener('push', event => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch (e) { /* 読めない通知は既定の文面で出す */ }
+  // アプリのアイコンに未読の数を出す（対応している端末だけ）
+  const badge = typeof d.badge === 'number' && self.navigator.setAppBadge
+    ? (d.badge > 0 ? self.navigator.setAppBadge(d.badge) : self.navigator.clearAppBadge()).catch(() => {}) : Promise.resolve();
   // iPhone では、届いた通知は必ず表示する決まりなので、どんな場合も表示する
-  event.waitUntil(self.registration.showNotification(d.title || 'ゆるり', {
+  event.waitUntil(badge.then(() => self.registration.showNotification(d.title || 'ゆるり', {
     body: d.body || '新しいメッセージがあります',
     icon: './icons/icon-192.png',
     badge: './icons/icon-192.png',
     tag: d.room || 'talk',
     renotify: true,
     data: { room: d.room || null }
-  }));
+  })));
 });
 
 self.addEventListener('notificationclick', event => {
