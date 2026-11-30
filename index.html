@@ -399,6 +399,25 @@ a.btnlink{flex:1 1 120px;display:grid;place-items:center;min-height:44px;border-
 .st-panel .hidelist small{margin-left:auto;color:var(--sub);font-size:12px}
 .st-panel .hidelist .av{flex:none;width:34px;height:34px}
 .st-panel .hidelist li>span:not(.av){flex:1}
+
+/* ---------- 音声通話 ---------- */
+.callov{position:fixed;inset:0;z-index:50;background:linear-gradient(160deg,#1f3a2b,#0f1714 70%);color:#fff;display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 20px env(safe-area-inset-bottom)}
+.callov[hidden]{display:none}
+.call-in{display:flex;flex-direction:column;align-items:center;justify-content:space-between;height:min(640px,90%);width:100%;max-width:420px}
+.call-who{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:8vh;text-align:center}
+.call-who h3{font-size:26px;margin:6px 0 0}
+.call-who p{margin:0;color:#cfe8d8;font-size:16px;font-variant-numeric:tabular-nums}
+.av.call-av{width:112px;height:112px;font-size:44px;box-shadow:0 0 0 6px rgba(255,255,255,.08)}
+.call-btns{display:flex;gap:44px;justify-content:center}
+.cbtn{display:flex;flex-direction:column;align-items:center;gap:8px;border:0;background:none;color:#fff;font:inherit;cursor:pointer}
+.cbtn>span{display:grid;place-items:center;width:68px;height:68px;border-radius:50%;background:rgba(255,255,255,.16);font-size:26px}
+.cbtn.red>span{background:#ff3b30}.cbtn.green>span{background:#06c755}.cbtn.on>span{background:#fff;color:#000}
+.cbtn small{font-size:13px;color:#ddd}
+.call-note{font-size:12px;color:#9fb8a8;margin:0 0 4vh}
+.bub.callbub{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bub.callbub .cico{font-size:18px}
+.bub.callbub small{flex-basis:100%;font-size:12px;color:inherit;opacity:.8;font-weight:700;text-decoration:underline}
+.bub.callbub small:empty{display:none}
 </style>
 </head>
 <body>
@@ -414,6 +433,8 @@ a.btnlink{flex:1 1 120px;display:grid;place-items:center;min-height:44px;border-
   <button type="button" role="tab" data-tab="1" aria-selected="false">画面2</button>
 </div>
 <main class="phones" id="phones"></main>
+<div class="callov" id="callov" hidden role="dialog" aria-label="音声通話"></div>
+<audio id="callaudio" autoplay playsinline></audio>
 <div class="boot" id="boot" role="status">読み込んでいます…</div>
 
 <script>
@@ -459,6 +480,7 @@ const ICON = {
   leave: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
   ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/>',
   video: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/>',
@@ -922,6 +944,7 @@ function syncTypingChannels() {
       if (pl.on) typeTimers[pl.user] = setTimeout(() => { S.typing[pl.user] = null; render(); }, 4000);
       render();
     });
+    ch.on('broadcast', { event: 'call' }, msg => { onCallSignal(rid, msg && msg.payload).catch(() => {}); });
     ch.subscribe();
     typingChans.set(rid, ch);
   }
@@ -937,7 +960,7 @@ async function deliver(m) {
   m.sending = true;
   if (!SERVER) { m.pending = false; m.ts = Date.now(); m.sending = false; stickRoom(m.room); return render(); }
   const r = room(m.room), se = SESS[m.sender];
-  const send = () => rpc('send_message', { id: m.id, room: m.room, ep: m.ep, enc: m.enc, no_reply: m.noReply, reply_to: m.replyTo });
+  const send = () => rpc('send_message', { id: m.id, room: m.room, ep: m.ep, enc: m.enc, no_reply: m.noReply, reply_to: m.replyTo, call: m.call || null });
   try {
     let ts;
     try { ts = await send(); }
@@ -1215,6 +1238,7 @@ phones.innerHTML = [0, 1].map(i => `<section class="phone${i === 0 ? ' on' : ''}
       <div class="bar">
         <button class="ic back" type="button" data-back="1" aria-label="トーク一覧に戻る">‹<span class="backn" id="bn${i}"></span></button>
         <span id="rav${i}"></span><h2 id="title${i}"></h2>
+        <button class="ic" type="button" data-call="1" id="callbtn${i}" aria-label="音声通話" hidden>${ic('phone')}</button>
         <button class="ic" type="button" data-info="1" aria-label="メンバー・トーク情報">${ic('people')}</button>
         <button class="ic" type="button" data-settings="1" aria-label="設定">${ic('gear')}</button>
       </div>
@@ -1249,6 +1273,7 @@ function preview(m, u, r) {
   if (m.pending) return '送信中：' + tx(m, u);
   if (m.unsent) return unsentLabel(m, u, r);
   const who = r.type === 'dm' ? '' : (m.sender === u ? 'あなた' : uname(m.sender)) + '：';
+  if (isCallText(tx(m, u))) return who + '📞 ' + callLabel(tx(m, u), m.sender === u);
   return who + (m.noReply ? '［返信不要］' : '') + tx(m, u);
 }
 const typingText = (r, ts) => r.type === 'dm' ? '相手が入力中・・・' : names(ts) + 'が入力中・・・';
@@ -1303,6 +1328,7 @@ function renderLog(i, r) {
     if (m.type === 'system') { html += `<div class="ghost"><button type="button" class="pill sys" data-m="${m.id}">${esc(m.text)}</button></div>`; continue; }
     if (S.per[u].deleted.has(m.id)) { html += `<div class="ghost"><span class="pill">削除しました</span></div>`; continue; }
     if (m.unsent) { html += `<div class="ghost"><button type="button" class="pill" data-m="${m.id}">${esc(unsentLabel(m, u, r))}</button></div>`; continue; }
+    if (tx(m, u).startsWith(CALL_MARK + 'ring') && hasCallResultAfter(r.id, m, u)) continue; // 結果（通話時間・不在着信など）が残っていれば、発信の記録は出さない
     const mine = m.sender === u, rl = readLabel(m, r);
     const meta = m.pending ? '送信中…' : mine ? `${rl ? rl + '<br>' : ''}${hm(m.ts)}` : hm(m.ts);
     const subs = [
@@ -1312,7 +1338,8 @@ function renderLog(i, r) {
     html += `<div class="m ${mine ? 'mine' : 'theirs'}">${mine ? '' : avHtml(m.sender, 'av', true)}
       <div class="col">${mine ? '' : `<div class="name">${esc(uname(m.sender))}</div>`}
         ${m.replyTo ? quoteHtml(u, m.replyTo) : ''}
-        <button type="button" class="bub${m.pending ? ' pend' : ''}" data-m="${m.id}" id="b${i}-${m.id}">${esc(tx(m, u))}</button>
+        ${isCallText(tx(m, u)) ? `<button type="button" class="bub callbub" data-m="${m.id}" id="b${i}-${m.id}"><span class="cico">📞</span>${esc(callLabel(tx(m, u), mine))}<small>${r.type === 'dm' && SERVER && !tx(m, u).startsWith(CALL_MARK + 'ring') ? 'かけ直す' : ''}</small></button>`
+          : `<button type="button" class="bub${m.pending ? ' pend' : ''}" data-m="${m.id}" id="b${i}-${m.id}">${esc(tx(m, u))}</button>`}
         ${subs ? `<div class="subs">${subs}</div>` : ''}</div>
       <div class="meta">${meta}</div></div>`;
   }
@@ -1323,6 +1350,7 @@ function renderLog(i, r) {
 function renderTalk(i, r) {
   const p = P[i], u = p.user, per = S.per[u], ts = typersIn(r.id, u);
   $('rav' + i).innerHTML = r.type === 'dm' ? avHtml(partner(r, u), 'av sm', true) : roomAv(r, u, 'av sm');
+  $('callbtn' + i).hidden = r.type !== 'dm';
   const sub = ts.length ? (r.type === 'dm' ? '入力中・・・' : names(ts) + 'が入力中・・・')
     : r.type === 'group' ? `グループ・メンバー${r.members.length}人` : r.type === 'board' ? `掲示板・メンバー${r.members.length}人`
     : !per.autoRead ? '既読を自動で付けない設定' : bdayToday(partner(r, u)) ? '今日が誕生日です' : S.users[partner(r, u)].bio;
@@ -1479,7 +1507,7 @@ function openMenu(i, id) {
     if (!post) notes.push('この掲示板では発言できないため、リプライできません');
     if (m.sender === u) {
       const rest = EDIT_LIMIT - (Date.now() - m.ts);
-      T.push(tile('edit', '編集', 'edit', { off: rest <= 0 || !post }));
+      T.push(tile('edit', '編集', 'edit', { off: rest <= 0 || !post || isCallText(tx(m, u)) }));
       notes.push(rest > 0 ? `編集はあと${Math.max(1, Math.ceil(rest / MIN))}分できます` : '送信から30分を過ぎたため編集できません');
       T.push(tile('askunsend', '送信取消', 'unsend', { danger: true }));
     }
@@ -3006,6 +3034,214 @@ phones.addEventListener('touchend', e => {
   v.classList.remove('slide-l', 'slide-r'); void v.offsetWidth; v.classList.add(dx < 0 ? 'slide-l' : 'slide-r');
 }, { passive: true });
 
+/* ---------- 音声通話（1対1） ----------
+   ・声は端末どうしで直接つなぎ、暗号化して送る（WebRTC）。中継サーバーは使わない
+   ・つなぐための合図（呼び出し・応答・接続情報）は、トークと同じ鍵で暗号化してサーバー経由で送るので、サーバーには中身が分からない
+   ・通話の記録（発信・通話時間・不在着信）はトークに残す。着信と不在着信はアプリを閉じていても通知で届く */
+const CALL_MARK = '⁣CALL:';
+const CALL_RING_MS = 45000, CALL_DEV = b64(rnd(9));
+const ICE_SERVERS = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+let CALL = null;
+const isCallText = t => typeof t === 'string' && t.startsWith(CALL_MARK);
+const hasCallResultAfter = (rid, m, u) => S.msgs.some(x => x.room === rid && x.ts > m.ts && x.sender === m.sender && x.type === 'user' && !x.unsent && isCallText(tx(x, u)) && !tx(x, u).startsWith(CALL_MARK + 'ring'));
+function callLabel(text, mine) {
+  const [kind, arg] = text.slice(CALL_MARK.length).split(':');
+  const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  return {
+    ring: mine ? '音声通話を発信' : '音声通話の着信',
+    end: '通話時間 ' + mmss(+arg || 0),
+    missed: mine ? '応答がありませんでした' : '不在着信',
+    cancel: mine ? '通話をキャンセルしました' : '不在着信',
+    declined: mine ? '相手が通話に出られませんでした' : '通話に出ませんでした',
+    busy: mine ? '相手は別の通話中でした' : '不在着信（別の通話中）',
+    failed: '通話がつながりませんでした'
+  }[kind] || '音声通話';
+}
+// 通話の記録をトークに残す（ring・missed は通知される）
+async function sendCallMsg(rid, kind, arg, notify) {
+  try {
+    const r = room(rid), u = ME, se = SESS[u]; if (!r || !se) return;
+    const key = await sendKey(r, u); if (!key) return;
+    const text = CALL_MARK + kind + (arg != null ? ':' + arg : ''), now = Date.now();
+    const m = uMsg(r.id, u, '', now, [], { pending: true, until: now, call: notify });
+    delete m._p; m.ep = curEp(r);
+    m.enc = await seal(key, text, aad(r.id, m.id));
+    se.dec.set(m.id, { ver: 1, text, hist: [] });
+    S.msgs.push(m); stickRoom(rid); deliver(m); render();
+  } catch (e) { /* 記録が残せなくても通話はできる */ }
+}
+// 合図を送る：トークの鍵で暗号化して、そのトークの合図用チャンネルで流す
+async function callSignal(rid, sig) {
+  const r = room(rid), ch = typingChans.get(rid); if (!r || !ch) return;
+  const key = await sendKey(r, ME); if (!key) return;
+  const ep = curEp(r), box = await seal(key, JSON.stringify(sig), enc8.encode('call|' + rid));
+  try { const x = ch.send({ type: 'broadcast', event: 'call', payload: { from: ME, dev: CALL_DEV, ep, box } }); if (x && x.catch) x.catch(() => {}); } catch (e) { /* 次の合図で取り戻す */ }
+}
+async function onCallSignal(rid, pl) {
+  if (!pl || !pl.box || (pl.from === ME && pl.dev === CALL_DEV)) return;
+  const r = room(rid), se = SESS[ME]; if (!r || r.type !== 'dm' || !se || !r.members.includes(pl.from)) return;
+  const key = se.roomKeys.get(rid + '#' + pl.ep); if (!key) return;
+  let sig; try { sig = JSON.parse(await openBox(key, pl.box, enc8.encode('call|' + rid))); } catch (e) { return; }
+  const c = CALL;
+  if (pl.from === ME) { // 自分のほかの端末が応答・拒否した → この端末の着信を止める
+    if (c && c.role === 'callee' && c.id === sig.id && c.state === 'incoming' && (sig.t === 'accept' || sig.t === 'decline')) endCall(sig.t === 'accept' ? 'ほかの端末で応答しました' : null, true);
+    return;
+  }
+  if (sig.t === 'ring') {
+    if (c && c.id === sig.id) { c.lastRing = Date.now(); return; }
+    if (c) return callSignal(rid, { t: 'busy', id: sig.id });
+    if (Date.now() - (recentCalls.get(sig.id) || 0) < 120000) return; // 終わった通話の呼び出しが遅れて届いた
+    CALL = { id: sig.id, rid, peer: pl.from, peerDev: pl.dev, role: 'callee', state: 'incoming', lastRing: Date.now(), muted: false, cands: [] };
+    showCall(); startTone('ring');
+    CALL.watch = setInterval(() => { if (CALL && CALL.state === 'incoming' && Date.now() - CALL.lastRing > 9000) endCall('不在着信', true); }, 1000);
+    return;
+  }
+  if (!c || c.id !== sig.id) return;
+  if (sig.to && sig.to !== CALL_DEV) return; // ほかの端末あての合図
+  switch (sig.t) {
+    case 'accept':
+      if (c.role !== 'caller' || c.state !== 'ringing') return;
+      c.peerDev = pl.dev; c.state = 'connecting'; clearInterval(c.ringTimer); clearTimeout(c.giveUp); stopTone(); showCall();
+      await makePeer(); const offer = await c.pc.createOffer(); await c.pc.setLocalDescription(offer);
+      callSignal(c.rid, { t: 'offer', id: c.id, to: c.peerDev, sdp: c.pc.localDescription.sdp });
+      break;
+    case 'offer':
+      if (c.role !== 'callee' || !c.pc) return;
+      await c.pc.setRemoteDescription({ type: 'offer', sdp: sig.sdp }); flushCands();
+      const ans = await c.pc.createAnswer(); await c.pc.setLocalDescription(ans);
+      callSignal(c.rid, { t: 'answer', id: c.id, to: c.peerDev, sdp: c.pc.localDescription.sdp });
+      break;
+    case 'answer': if (c.pc && !c.pc.currentRemoteDescription) { await c.pc.setRemoteDescription({ type: 'answer', sdp: sig.sdp }); flushCands(); } break;
+    case 'ice': if (c.pc) { if (c.pc.remoteDescription) c.pc.addIceCandidate(sig.cand).catch(() => {}); else c.cands.push(sig.cand); } break;
+    case 'decline': if (c.role === 'caller') { sendCallMsg(c.rid, 'declined', null, 'end'); endCall('相手は通話に出られませんでした', true); } break;
+    case 'busy': if (c.role === 'caller' && c.state === 'ringing') { sendCallMsg(c.rid, 'busy', null, 'missed'); endCall('相手は別の通話中です', true); } break;
+    case 'cancel': if (c.role === 'callee') endCall('不在着信', true); break;
+    case 'end':
+      if (c.role === 'caller') sendCallMsg(c.rid, 'end', callSecs(), 'end');
+      endCall('通話が終了しました', true); break;
+  }
+}
+const recentCalls = new Map();
+const callSecs = () => CALL && CALL.startAt ? Math.round((Date.now() - CALL.startAt) / 1000) : 0;
+function flushCands() { const c = CALL; if (!c || !c.pc) return; for (const x of c.cands.splice(0)) c.pc.addIceCandidate(x).catch(() => {}); }
+async function getMic() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('この端末・ブラウザでは通話できません');
+  try { return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); }
+  catch (e) { throw new Error(e && e.name === 'NotAllowedError' ? 'マイクが許可されていません。端末の設定で、このアプリ（ブラウザ）のマイクを許可してください' : 'マイクを使えませんでした'); }
+}
+async function makePeer() {
+  const c = CALL;
+  const pc = c.pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+  c.stream.getTracks().forEach(t => pc.addTrack(t, c.stream));
+  pc.onicecandidate = e => { if (e.candidate && CALL === c) callSignal(c.rid, { t: 'ice', id: c.id, to: c.peerDev, cand: e.candidate.toJSON() }); };
+  pc.ontrack = e => { const a = $('callaudio'); a.srcObject = e.streams[0]; a.play().catch(() => {}); };
+  pc.onconnectionstatechange = () => {
+    if (CALL !== c) return;
+    const st = pc.connectionState;
+    if (st === 'connected') { clearTimeout(c.lost); if (!c.startAt) c.startAt = Date.now(); c.state = 'active'; showCall(); }
+    else if (st === 'disconnected') { c.state = 'reconnecting'; showCall(); clearTimeout(c.lost); c.lost = setTimeout(() => { if (CALL === c && pc.connectionState !== 'connected') hangUp('通信が切れたため、通話を終了しました'); }, 12000); }
+    else if (st === 'failed') {
+      if (c.startAt) hangUp('通信が切れたため、通話を終了しました');
+      else { if (c.role === 'caller') sendCallMsg(c.rid, 'failed', null, 'end'); callSignal(c.rid, { t: 'end', id: c.id }); endCall('通話がつながりませんでした。通信環境によっては、つながらないことがあります', true); }
+    }
+  };
+  // 20秒たってもつながらなければあきらめる
+  c.connTimer = setTimeout(() => { if (CALL === c && !c.startAt) { if (c.role === 'caller') sendCallMsg(c.rid, 'failed', null, 'end'); callSignal(c.rid, { t: 'end', id: c.id }); endCall('通話がつながりませんでした。通信環境によっては、つながらないことがあります', true); } }, 20000);
+  return pc;
+}
+async function startCall(i) {
+  const r = room(P[i].room);
+  if (!SERVER) return toast(i, '通話は、サーバーにつないだ版（公開しているアプリ）で使えます');
+  if (!r || r.type !== 'dm') return;
+  if (CALL) return toast(i, 'ほかの通話中です');
+  if (!typingChans.get(r.id)) return toast(i, '通話の準備中です。少し待ってからもう一度押してください');
+  const id = b64(rnd(12));
+  CALL = { id, rid: r.id, peer: partner(r, ME), role: 'caller', state: 'preparing', muted: false, cands: [] };
+  showCall(); unlockAudio();
+  try { CALL.stream = await getMic(); }
+  catch (e) { const c = CALL; CALL = null; hideCall(); toast(i, e.message); return; }
+  if (!CALL || CALL.id !== id) return;
+  CALL.state = 'ringing'; showCall(); startTone('back');
+  sendCallMsg(r.id, 'ring', null, 'ring'); // 相手がアプリを閉じていても、着信の通知が届く
+  const ring = () => callSignal(r.id, { t: 'ring', id });
+  ring(); CALL.ringTimer = setInterval(ring, 3000);
+  CALL.giveUp = setTimeout(() => { if (CALL && CALL.id === id && CALL.state === 'ringing') { callSignal(r.id, { t: 'cancel', id }); sendCallMsg(r.id, 'missed', null, 'missed'); endCall('応答がありませんでした', true); } }, CALL_RING_MS);
+}
+async function acceptCall() {
+  const c = CALL; if (!c || c.role !== 'callee' || c.state !== 'incoming') return;
+  stopTone(); unlockAudio(); c.state = 'connecting'; clearInterval(c.watch); showCall();
+  try { c.stream = await getMic(); } catch (e) { callSignal(c.rid, { t: 'decline', id: c.id }); endCall(e.message, true); return; }
+  if (CALL !== c) return;
+  await makePeer();
+  callSignal(c.rid, { t: 'accept', id: c.id });
+  openRoom(0, c.rid); showCall();
+}
+function declineCall() { const c = CALL; if (!c) return; callSignal(c.rid, { t: 'decline', id: c.id }); endCall(null, true); }
+function hangUp(msg) {
+  const c = CALL; if (!c) return;
+  if (c.role === 'caller' && (c.state === 'ringing' || c.state === 'preparing')) { callSignal(c.rid, { t: 'cancel', id: c.id }); sendCallMsg(c.rid, 'cancel', null, 'missed'); }
+  else { callSignal(c.rid, { t: 'end', id: c.id }); if (c.role === 'caller') sendCallMsg(c.rid, 'end', callSecs(), 'end'); }
+  endCall(msg || '通話を終了しました', true);
+}
+function endCall(msg, show) {
+  const c = CALL; if (!c) return;
+  CALL = null; recentCalls.set(c.id, Date.now());
+  clearInterval(c.ringTimer); clearInterval(c.watch); clearInterval(c.tick); clearTimeout(c.giveUp); clearTimeout(c.connTimer); clearTimeout(c.lost);
+  stopTone();
+  if (c.pc) try { c.pc.close(); } catch (e) { /* 閉じ済み */ }
+  if (c.stream) c.stream.getTracks().forEach(t => t.stop());
+  const a = $('callaudio'); if (a) a.srcObject = null;
+  hideCall();
+  if (msg && show) toast(0, msg);
+}
+function toggleMute() { const c = CALL; if (!c || !c.stream) return; c.muted = !c.muted; c.stream.getAudioTracks().forEach(t => { t.enabled = !c.muted; }); showCall(); }
+addEventListener('pagehide', () => { if (CALL) hangUp(); });
+
+// 通話の画面
+function showCall() {
+  const c = CALL, el = $('callov'); if (!c || !el) return;
+  el.hidden = false;
+  const name = esc(uname(c.peer));
+  const status = { preparing: 'マイクを準備しています…', ringing: '呼び出し中…', incoming: '音声通話の着信', connecting: '接続しています…', reconnecting: '再接続しています…', active: '' }[c.state];
+  const btn = (attr, cls, icon, label) => `<button type="button" class="cbtn ${cls}" ${attr}><span>${icon}</span><small>${label}</small></button>`;
+  el.innerHTML = `<div class="call-in">
+      <div class="call-who">${avHtml(c.peer, 'av call-av')}<h3>${name}</h3><p id="callstatus">${c.state === 'active' ? callClock() : status}</p></div>
+      <div class="call-btns">${c.state === 'incoming'
+        ? btn('data-cdecline="1"', 'red', '✕', '拒否') + btn('data-caccept="1"', 'green', '📞', '応答')
+        : btn('data-cmute="1"', c.muted ? 'on' : '', c.muted ? '🔇' : '🎙️', c.muted ? 'ミュート中' : 'ミュート') + btn('data-chang="1"', 'red', '✕', c.state === 'ringing' || c.state === 'preparing' ? 'キャンセル' : '終了')}</div>
+      <p class="call-note">🔒 通話は端末どうしで暗号化されています</p></div>`;
+  clearInterval(c.tick);
+  if (c.state === 'active') c.tick = setInterval(() => { const s = $('callstatus'); if (s && CALL === c) s.textContent = callClock(); }, 1000);
+}
+const callClock = () => { const s = callSecs(); return `通話中 ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+function hideCall() { const el = $('callov'); if (el) { el.hidden = true; el.innerHTML = ''; } }
+
+// 呼び出し音（着信音・呼び出し中の音）。音を鳴らせない状態では、振動だけ（対応端末）
+let toneCtx = null, toneTimer = null;
+function unlockAudio() { try { toneCtx = toneCtx || new (window.AudioContext || window.webkitAudioContext)(); if (toneCtx.state === 'suspended') toneCtx.resume(); } catch (e) { /* 音なしで続ける */ } }
+function beep(freqs, dur, vol) {
+  if (!toneCtx || toneCtx.state !== 'running') return;
+  const t0 = toneCtx.currentTime, g = toneCtx.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.02); g.gain.setValueAtTime(vol, t0 + dur - 0.05); g.gain.linearRampToValueAtTime(0, t0 + dur); g.connect(toneCtx.destination);
+  freqs.forEach(f => { const o = toneCtx.createOscillator(); o.frequency.value = f; o.connect(g); o.start(t0); o.stop(t0 + dur); });
+}
+function startTone(kind) {
+  stopTone(); unlockAudio();
+  const play = kind === 'ring' ? () => { beep([880, 1320], 0.35, 0.12); setTimeout(() => beep([880, 1320], 0.35, 0.12), 450); if (navigator.vibrate) navigator.vibrate([400, 200, 400]); }
+    : () => beep([400, 450], 1.0, 0.06);
+  play(); toneTimer = setInterval(play, kind === 'ring' ? 2500 : 3000);
+}
+function stopTone() { clearInterval(toneTimer); toneTimer = null; if (navigator.vibrate) navigator.vibrate(0); }
+document.addEventListener('click', e => {
+  const b = e.target.closest('#callov button'); if (!b) return;
+  const d = b.dataset;
+  if (d.caccept) acceptCall(); else if (d.cdecline) declineCall(); else if (d.chang) hangUp(); else if (d.cmute) toggleMute();
+});
+// トークの通話の記録にある「もう一度かける」
+phones.addEventListener('click', e => {
+  const sm = e.target.closest('.callbub small'); if (!sm || !sm.textContent) return;
+  e.stopImmediatePropagation(); startCall(+sm.closest('.phone').dataset.i);
+});
+
 /* ---------- クリック ---------- */
 let press = null, lastLong = 0, eatClick = false;
 phones.addEventListener('click', e => {
@@ -3046,6 +3282,7 @@ phones.addEventListener('click', e => {
   else if (d.settings) openSettings(i);
   else if (d.info) openInfo(i);
   else if (d.prof) openProfile(i, d.prof);
+  else if (d.call) startCall(i);
   else if (d.meav) openMeMenu(i);
   else if (d.stpost) openStoryPick(i);
   else if (d.stopen) openStoryViewer(i, d.stopen);

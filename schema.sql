@@ -88,6 +88,8 @@ create table if not exists public.messages (
   no_reply   boolean not null default false,
   reply_to   bigint
 );
+-- 通話の記録（ring：着信を知らせる／missed：不在着信を知らせる／end：通知しない）。中身は暗号化されたメッセージ本文
+alter table public.messages add column if not exists call text check (call in ('ring', 'missed', 'end'));
 create index if not exists messages_room_ts on public.messages (room_id, ts);
 alter table public.messages add column if not exists notified boolean not null default false; -- 通知を送ったか
 
@@ -556,8 +558,9 @@ begin
   if r.need_rotate or (p ->> 'ep')::int <> r.epoch then raise exception 'KEY_ROTATE'; end if;
   if jsonb_typeof(p -> 'enc') <> 'object' or char_length(p -> 'enc' ->> 'ct') > 40000 then raise exception 'メッセージが長すぎます'; end if;
   if p ->> 'reply_to' is not null and not exists (select 1 from public.messages where id = (p ->> 'reply_to')::bigint and room_id = rid) then raise exception 'リプライ先が見つかりません'; end if;
-  insert into public.messages (id, room_id, kind, sender, ep, enc, no_reply, reply_to)
-    values ((p ->> 'id')::bigint, rid, 'user', me, r.epoch, p -> 'enc', coalesce((p ->> 'no_reply')::boolean, false), (p ->> 'reply_to')::bigint)
+  if p ->> 'call' is not null and r.type <> 'dm' then raise exception '通話は1対1のトークだけです'; end if;
+  insert into public.messages (id, room_id, kind, sender, ep, enc, no_reply, reply_to, call)
+    values ((p ->> 'id')::bigint, rid, 'user', me, r.epoch, p -> 'enc', coalesce((p ->> 'no_reply')::boolean, false), (p ->> 'reply_to')::bigint, p ->> 'call')
     returning ts into t;
   return public.ms(t);
 end $$;
@@ -567,7 +570,7 @@ language plpgsql security definer set search_path = '' as $$
 declare me uuid := public.me(); m public.messages; r public.rooms;
 begin
   select * into m from public.messages where id = (p ->> 'id')::bigint for update;
-  if m.id is null or m.sender <> me or m.kind <> 'user' or m.unsent then raise exception '編集できません'; end if;
+  if m.id is null or m.sender <> me or m.kind <> 'user' or m.unsent or m.call is not null then raise exception '編集できません'; end if;
   if now() - m.ts > interval '30 minutes' then raise exception '送信から30分を過ぎたため編集できません'; end if;
   select * into r from public.rooms where id = m.room_id;
   if not public.is_member(m.room_id, me) or (r.type = 'board' and not (me = any (r.speakers))) then raise exception '編集できません'; end if;
@@ -614,12 +617,13 @@ declare me uuid := public.me(); m public.messages; r public.rooms;
 begin
   select * into m from public.messages where id = (p ->> 'id')::bigint for update;
   if m.id is null or m.sender <> me or m.kind <> 'user' then raise exception '通知できません'; end if;
-  if m.notified or now() - m.ts > interval '2 minutes' then return jsonb_build_object('subs', '[]'::jsonb); end if;
+  if m.notified or now() - m.ts > interval '2 minutes' or m.call = 'end' then return jsonb_build_object('subs', '[]'::jsonb); end if;
   update public.messages set notified = true where id = m.id;
   select * into r from public.rooms where id = m.room_id;
   return jsonb_build_object(
     'title', case when r.type = 'dm' then public.uname(me) else r.name end,
-    'body', case when r.type = 'dm' then '新しいメッセージがあります' else public.uname(me) || 'さんからメッセージがあります' end,
+    'body', case when m.call = 'ring' then '📞 音声通話の着信です' when m.call = 'missed' then '不在着信があります'
+                 when r.type = 'dm' then '新しいメッセージがあります' else public.uname(me) || 'さんからメッセージがあります' end,
     'room', r.id,
     'subs', coalesce((select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth,
                         -- アプリのアイコンに出す未読の数
