@@ -129,30 +129,39 @@ Deno.serve(async (req: Request) => {
   const problem = await selfCheck();
   if (problem) return json({ error: problem }, 500);
   try {
-    const { id } = await req.json();
-    // 呼び出した人の権限のまま（ログイン中のトークンで）データベースの関数を呼ぶ
-    const headers = { 'Content-Type': 'application/json', apikey: req.headers.get('apikey') || defaultKey(), Authorization: req.headers.get('Authorization') ?? '' };
+    const body = await req.json();
+    // 予約送信の時刻になったメッセージ（1分ごとの自動処理から合言葉つきで呼ばれる）：ログインしていない立場で呼ぶ
+    const viaCron = typeof body.secret === 'string';
+    const headers: Record<string, string> = viaCron
+      ? { 'Content-Type': 'application/json', apikey: defaultKey() }
+      // ふだんは、呼び出した人の権限のまま（ログイン中のトークンで）データベースの関数を呼ぶ
+      : { 'Content-Type': 'application/json', apikey: req.headers.get('apikey') || defaultKey(), Authorization: req.headers.get('Authorization') ?? '' };
     const rpc = (name: string, p: unknown) => fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, { method: 'POST', headers, body: JSON.stringify({ p }) });
-    const r = await rpc('push_targets', { id });
+    const r = await rpc(viaCron ? 'push_due' : 'push_targets', viaCron ? { secret: body.secret } : { id: body.id });
     if (!r.ok) { const msg = await r.text(); console.log('通知先の取得に失敗', r.status, msg.slice(0, 300)); return json({ error: msg }, r.status); }
-    const t = await r.json();
-    if (!t || !Array.isArray(t.subs)) return json({ sent: 0, removed: 0 });
-    const payloadFor = (s: { badge?: number }) => JSON.stringify({ title: t.title, body: t.body, room: t.room, badge: s.badge ?? null });
-    const gone: string[] = [];
-    const results: string[] = [];
-    let sent = 0;
-    await Promise.all((t.subs ?? []).map(async (s: { endpoint: string; p256dh: string; auth: string }) => {
-      try {
-        const res = await sendPush(s, payloadFor(s), VAPID);
-        const host = new URL(s.endpoint).host;
-        if (res.status === 404 || res.status === 410) gone.push(s.endpoint); else if (res.ok) sent++;
-        results.push(`${host} ${res.status}${res.ok ? '' : ' ' + (await res.text()).slice(0, 200)}`);
-      } catch (e) { results.push('送信エラー ' + String(e).slice(0, 200)); /* 1台に送れなくてもほかは続ける */ }
-    }));
-    if (gone.length) await rpc('push_gone', { id, endpoints: gone });
-    // 結果をログに残す（Edge Functions → notify → Logs で見られる。宛先のURLの細部や本文は出さない）
-    console.log(`通知の結果：宛先 ${(t.subs ?? []).length}件／送信成功 ${sent}件／無効で削除 ${gone.length}件`, results.join(' | '));
-    return json({ sent, removed: gone.length, targets: (t.subs ?? []).length });
+    const got = await r.json();
+    const list = viaCron ? (Array.isArray(got) ? got : []) : [got];
+    let sent = 0, removed = 0, targets = 0;
+    for (const t of list) {
+      if (!t || !Array.isArray(t.subs)) continue;
+      // メンションされた人には、その人向けの文面（「○○さんがあなたをメンションしました」）
+      const payloadFor = (s: { badge?: number; body?: string | null }) => JSON.stringify({ title: t.title, body: s.body || t.body, room: t.room, badge: s.badge ?? null });
+      const gone: string[] = [];
+      const results: string[] = [];
+      await Promise.all(t.subs.map(async (s: { endpoint: string; p256dh: string; auth: string }) => {
+        try {
+          const res = await sendPush(s, payloadFor(s), VAPID);
+          const host = new URL(s.endpoint).host;
+          if (res.status === 404 || res.status === 410) gone.push(s.endpoint); else if (res.ok) sent++;
+          results.push(`${host} ${res.status}${res.ok ? '' : ' ' + (await res.text()).slice(0, 200)}`);
+        } catch (e) { results.push('送信エラー ' + String(e).slice(0, 200)); /* 1台に送れなくてもほかは続ける */ }
+      }));
+      if (gone.length && !viaCron) await rpc('push_gone', { id: body.id, endpoints: gone });
+      targets += t.subs.length; removed += gone.length;
+      // 結果をログに残す（Edge Functions → notify → Logs で見られる。宛先のURLの細部や本文は出さない）
+      console.log(`通知の結果${viaCron ? '（予約送信）' : ''}：宛先 ${t.subs.length}件／送信成功 ${sent}件／無効で削除 ${gone.length}件`, results.join(' | '));
+    }
+    return json({ sent, removed, targets });
   } catch (e) {
     return json({ error: String(e) }, 500);
   }

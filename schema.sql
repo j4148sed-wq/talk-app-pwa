@@ -64,6 +64,8 @@ create table if not exists public.room_members (
 );
 -- いまこのトークを開いて見ている（この時刻まで）。見ている間は、このトークの通知を送らない
 alter table public.room_members add column if not exists viewing_until timestamptz;
+-- 通知オフ（この時刻まで。'infinity' はずっと）
+alter table public.room_members add column if not exists muted_until timestamptz;
 
 create table if not exists public.room_keys (
   room_id uuid not null references public.rooms on delete cascade,
@@ -90,6 +92,10 @@ create table if not exists public.messages (
 );
 -- 通話の記録（ring：着信を知らせる／missed：不在着信を知らせる／end：通知しない）。中身は暗号化されたメッセージ本文
 alter table public.messages add column if not exists call text check (call in ('ring', 'missed', 'end'));
+-- メンションされた人（グループ）／予約送信（ts が送る時刻）／ブロックした人には届けない
+alter table public.messages add column if not exists mentions uuid[] not null default '{}';
+alter table public.messages add column if not exists scheduled boolean not null default false;
+alter table public.messages add column if not exists hidden_for uuid[] not null default '{}';
 create index if not exists messages_room_ts on public.messages (room_id, ts);
 alter table public.messages add column if not exists notified boolean not null default false; -- 通知を送ったか
 
@@ -112,6 +118,67 @@ create table if not exists public.invites (
 );
 create index if not exists invites_owner on public.invites (owner, kind);
 alter table public.invites enable row level security; -- 読み書きは下の関数からだけ（直接は誰も読めない）
+
+-- ブロック（1対1のメッセージ・通話・友だち申請・ストーリー・通知を止める）
+create table if not exists public.blocks (
+  owner      uuid not null references auth.users on delete cascade,
+  target     uuid not null references auth.users on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (owner, target)
+);
+alter table public.blocks enable row level security;
+
+-- 通報（管理者が Supabase の Table Editor で確認する。本人が添えたメッセージだけが平文で入る）
+create table if not exists public.reports (
+  id         bigint generated always as identity primary key,
+  reporter   uuid not null references auth.users on delete cascade,
+  target     uuid not null references auth.users on delete cascade,
+  reason     text not null check (char_length(reason) <= 40),
+  detail     text not null default '' check (char_length(detail) <= 1000),
+  evidence   jsonb not null default '[]' check (char_length(evidence::text) <= 20000),
+  status     text not null default '未対応',
+  created_at timestamptz not null default now()
+);
+alter table public.reports enable row level security;
+
+-- リアクション（決まった6種類の絵文字。1人1つ）
+create table if not exists public.reactions (
+  message_id bigint not null references public.messages on delete cascade,
+  room_id    uuid not null,
+  user_id    uuid not null references auth.users on delete cascade,
+  emoji      text not null check (emoji in ('👍', '❤️', '😂', '😮', '😢', '🙏')),
+  created_at timestamptz not null default now(),
+  primary key (message_id, user_id)
+);
+alter table public.reactions enable row level security;
+
+-- アンケート・日程調整の投票（選んだ内容はトークの鍵で暗号化）
+create table if not exists public.poll_votes (
+  message_id bigint not null references public.messages on delete cascade,
+  room_id    uuid not null,
+  user_id    uuid not null references auth.users on delete cascade,
+  enc        jsonb not null check (char_length(enc::text) <= 4000),
+  updated_at timestamptz not null default now(),
+  primary key (message_id, user_id)
+);
+alter table public.poll_votes enable row level security;
+
+-- パスワードを忘れたときの復元（復元コードから作った照合用の値と、復元コードで守った秘密鍵）
+create table if not exists public.recovery (
+  id           uuid primary key references auth.users on delete cascade,
+  verifier     text not null,
+  priv         jsonb not null,
+  fails        int not null default 0,
+  locked_until timestamptz,
+  created_at   timestamptz not null default now()
+);
+alter table public.recovery enable row level security;
+
+-- アプリの内部設定（予約送信の通知に使う。誰も直接は読めない）
+create table if not exists public.app_config (key text primary key, value text not null);
+alter table public.app_config enable row level security;
+insert into public.app_config values ('cron_secret', replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')) on conflict (key) do nothing;
+insert into public.app_config values ('notify_url', '') on conflict (key) do nothing;
 
 -- ストーリー（24時間で見えなくなる写真・動画）。中身は投稿者の端末で暗号化し、ファイルは Storage の stories に置く
 create table if not exists public.stories (
@@ -305,7 +372,8 @@ end $$;
 create or replace function public.can_see_story(st public.stories, u uuid default auth.uid()) returns boolean
 language sql stable security definer set search_path = '' as $$
   select st.expires_at > now() and (st.owner = u
-    or (st.keys ? u::text and exists (select 1 from public.friends f where f.owner = st.owner and f.friend = u)));
+    or (st.keys ? u::text and exists (select 1 from public.friends f where f.owner = st.owner and f.friend = u)
+        and not exists (select 1 from public.blocks b where (b.owner = st.owner and b.target = u) or (b.owner = u and b.target = st.owner))));
 $$;
 create or replace function public.can_see_story_file(name text) returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -372,15 +440,25 @@ begin
                          'speakers', to_jsonb(r.speakers), 'editors', to_jsonb(r.editors), 'banned', to_jsonb(r.banned),
                          'epoch', r.epoch, 'need_rotate', r.need_rotate,
                          'members', (select jsonb_agg(jsonb_build_object('user', m.user_id, 'last_read', public.ms(m.last_read)) order by m.joined_at)
-                                     from public.room_members m where m.room_id = r.id)))
+                                     from public.room_members m where m.room_id = r.id),
+                         'muted', (select case when m.muted_until is null or m.muted_until < now() then null when m.muted_until = 'infinity' then 'forever' else public.ms(m.muted_until)::text end
+                                   from public.room_members m where m.room_id = r.id and m.user_id = me)))
                        from public.rooms r where public.is_member(r.id, me)), '[]'),
     'keys', coalesce((select jsonb_agg(jsonb_build_object('room', k.room_id, 'epoch', k.epoch, 'entry', k.entry))
                       from public.room_keys k where k.user_id = me), '[]'),
     'messages', coalesce((select jsonb_agg(jsonb_build_object(
                             'id', m.id, 'room', m.room_id, 'kind', m.kind, 'sender', m.sender, 'ts', public.ms(m.ts), 'ep', m.ep,
                             'enc', m.enc, 'text', m.text, 'history', m.history, 'edited_at', public.ms(m.edited_at),
-                            'unsent', m.unsent, 'no_reply', m.no_reply, 'reply_to', m.reply_to) order by m.ts)
-                          from public.messages m where public.is_member(m.room_id, me)), '[]')
+                            'unsent', m.unsent, 'no_reply', m.no_reply, 'reply_to', m.reply_to,
+                            'mentions', to_jsonb(m.mentions), 'scheduled', m.scheduled) order by m.ts)
+                          from public.messages m where public.is_member(m.room_id, me) and not (me = any (m.hidden_for))
+                            and (m.ts <= now() or m.sender = me)), '[]'),
+    'reactions', coalesce((select jsonb_agg(jsonb_build_object('id', x.message_id, 'user', x.user_id, 'emoji', x.emoji))
+                           from public.reactions x where public.is_member(x.room_id, me)), '[]'),
+    'votes', coalesce((select jsonb_agg(jsonb_build_object('id', v.message_id, 'user', v.user_id, 'enc', v.enc))
+                       from public.poll_votes v where public.is_member(v.room_id, me)), '[]'),
+    'blocks', coalesce((select jsonb_agg(b.target) from public.blocks b where b.owner = me), '[]'),
+    'recovery', exists (select 1 from public.recovery x where x.id = me)
   );
 end $$;
 
@@ -550,7 +628,7 @@ end $$;
 -- ---------- メッセージ ----------
 create or replace function public.send_message(p jsonb) returns bigint
 language plpgsql security definer set search_path = '' as $$
-declare me uuid := public.me(); rid uuid := (p ->> 'room')::uuid; r public.rooms; t timestamptz;
+declare me uuid := public.me(); rid uuid := (p ->> 'room')::uuid; r public.rooms; t timestamptz; ment uuid[]; at timestamptz; hide uuid[];
 begin
   select * into r from public.rooms where id = rid;
   if r.id is null or not public.is_member(rid, me) then raise exception 'このトークには送信できません'; end if;
@@ -559,8 +637,23 @@ begin
   if jsonb_typeof(p -> 'enc') <> 'object' or char_length(p -> 'enc' ->> 'ct') > 40000 then raise exception 'メッセージが長すぎます'; end if;
   if p ->> 'reply_to' is not null and not exists (select 1 from public.messages where id = (p ->> 'reply_to')::bigint and room_id = rid) then raise exception 'リプライ先が見つかりません'; end if;
   if p ->> 'call' is not null and r.type <> 'dm' then raise exception '通話は1対1のトークだけです'; end if;
-  insert into public.messages (id, room_id, kind, sender, ep, enc, no_reply, reply_to, call)
-    values ((p ->> 'id')::bigint, rid, 'user', me, r.epoch, p -> 'enc', coalesce((p ->> 'no_reply')::boolean, false), (p ->> 'reply_to')::bigint, p ->> 'call')
+  -- メンション：このトークのメンバーだけ
+  select coalesce(array_agg(distinct x::uuid), '{}') into ment from jsonb_array_elements_text(coalesce(p -> 'mentions', '[]')) x
+   where public.is_member(rid, x::uuid) and x::uuid <> me;
+  -- 予約送信：1分後〜31日後まで
+  if p ->> 'send_at' is not null then
+    at := to_timestamp((p ->> 'send_at')::bigint / 1000.0);
+    if at < now() + interval '30 seconds' or at > now() + interval '31 days' then raise exception '予約できるのは1分後から31日後までです'; end if;
+    if p ->> 'call' is not null then raise exception '通話の記録は予約できません'; end if;
+  end if;
+  -- 1対1で相手にブロックされていたら、相手には届けない（送った人には分からないようにする）
+  if r.type = 'dm' then
+    select coalesce(array_agg(b.owner), '{}') into hide from public.blocks b
+     where b.target = me and public.is_member(rid, b.owner) and b.owner <> me;
+  end if;
+  insert into public.messages (id, room_id, kind, sender, ep, enc, no_reply, reply_to, call, mentions, scheduled, hidden_for, ts)
+    values ((p ->> 'id')::bigint, rid, 'user', me, r.epoch, p -> 'enc', coalesce((p ->> 'no_reply')::boolean, false), (p ->> 'reply_to')::bigint, p ->> 'call',
+            ment, at is not null, coalesce(hide, '{}'), coalesce(at, now()))
     returning ts into t;
   return public.ms(t);
 end $$;
@@ -570,7 +663,7 @@ language plpgsql security definer set search_path = '' as $$
 declare me uuid := public.me(); m public.messages; r public.rooms;
 begin
   select * into m from public.messages where id = (p ->> 'id')::bigint for update;
-  if m.id is null or m.sender <> me or m.kind <> 'user' or m.unsent or m.call is not null then raise exception '編集できません'; end if;
+  if m.id is null or m.sender <> me or m.kind <> 'user' or m.unsent or m.call is not null or m.scheduled then raise exception '編集できません'; end if;
   if now() - m.ts > interval '30 minutes' then raise exception '送信から30分を過ぎたため編集できません'; end if;
   select * into r from public.rooms where id = m.room_id;
   if not public.is_member(m.room_id, me) or (r.type = 'board' and not (me = any (r.speakers))) then raise exception '編集できません'; end if;
@@ -611,27 +704,168 @@ begin
 end $$;
 
 -- 送ったばかりの自分のメッセージについて、1回だけ通知先を返す（本文は暗号化されているので送らない）
-create or replace function public.push_targets(p jsonb) returns jsonb
+-- 通知を送る相手と文面（内部用）。ミュート中・見ている人・ブロックした人には送らない（通話の着信とメンションはミュート中でも届く）
+create or replace function public.push_payload(mid bigint) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare me uuid := public.me(); m public.messages; r public.rooms;
+declare m public.messages; r public.rooms; me uuid;
 begin
-  select * into m from public.messages where id = (p ->> 'id')::bigint for update;
-  if m.id is null or m.sender <> me or m.kind <> 'user' then raise exception '通知できません'; end if;
-  if m.notified or now() - m.ts > interval '2 minutes' or m.call = 'end' then return jsonb_build_object('subs', '[]'::jsonb); end if;
+  select * into m from public.messages where id = mid for update;
+  if m.id is null or m.notified or m.call = 'end' or m.ts > now() or now() - m.ts > interval '2 minutes' then return jsonb_build_object('subs', '[]'::jsonb); end if;
   update public.messages set notified = true where id = m.id;
   select * into r from public.rooms where id = m.room_id;
+  me := m.sender;
   return jsonb_build_object(
     'title', case when r.type = 'dm' then public.uname(me) else r.name end,
     'body', case when m.call = 'ring' then '📞 音声通話の着信です' when m.call = 'missed' then '不在着信があります'
                  when r.type = 'dm' then '新しいメッセージがあります' else public.uname(me) || 'さんからメッセージがあります' end,
     'room', r.id,
     'subs', coalesce((select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth,
+                        'body', case when s.user_id = any (m.mentions) then public.uname(me) || 'さんがあなたをメンションしました' end,
                         -- アプリのアイコンに出す未読の数
                         'badge', (select count(*) from public.messages m2 join public.room_members r2 on r2.room_id = m2.room_id and r2.user_id = s.user_id
-                                  where m2.kind = 'user' and m2.sender is distinct from s.user_id and not m2.unsent and m2.ts > r2.last_read)))
+                                  where m2.kind = 'user' and m2.sender is distinct from s.user_id and not m2.unsent and m2.ts > r2.last_read and m2.ts <= now()
+                                    and not (s.user_id = any (m2.hidden_for)))))
                       from public.push_subs s join public.room_members rm on rm.user_id = s.user_id
-                      where rm.room_id = r.id and s.user_id <> me
-                        and (rm.viewing_until is null or rm.viewing_until < now())), '[]'));
+                      where rm.room_id = r.id and s.user_id <> me and not (s.user_id = any (m.hidden_for))
+                        and (rm.viewing_until is null or rm.viewing_until < now())
+                        and (rm.muted_until is null or rm.muted_until < now() or m.call = 'ring' or s.user_id = any (m.mentions))), '[]'));
+end $$;
+
+create or replace function public.push_targets(p jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); m public.messages;
+begin
+  select * into m from public.messages where id = (p ->> 'id')::bigint;
+  if m.id is null or m.sender <> me or m.kind <> 'user' then raise exception '通知できません'; end if;
+  return public.push_payload(m.id);
+end $$;
+
+-- 予約送信の時刻になったメッセージの通知（1分ごとの自動処理から呼ばれる。合言葉が必要）
+create or replace function public.push_due(p jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare out jsonb := '[]'; mid bigint;
+begin
+  if coalesce(p ->> 'secret', '') <> (select value from public.app_config where key = 'cron_secret') then raise exception '合言葉が違います'; end if;
+  for mid in select id from public.messages where scheduled and not notified and ts <= now() and ts > now() - interval '2 minutes' and not unsent order by ts limit 50 loop
+    out := out || jsonb_build_array(public.push_payload(mid));
+  end loop;
+  return out;
+end $$;
+
+-- ---------- ブロック・通報 ----------
+create or replace function public.block_user(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); t uuid := (p ->> 'target')::uuid;
+begin
+  if t is null or t = me then raise exception 'ブロックできません'; end if;
+  if coalesce((p ->> 'on')::boolean, true) then insert into public.blocks (owner, target) values (me, t) on conflict do nothing;
+  else delete from public.blocks where owner = me and target = t; end if;
+end $$;
+
+create or replace function public.report_user(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); t uuid := (p ->> 'target')::uuid;
+begin
+  if t is null or t = me or not exists (select 1 from public.profiles where id = t) then raise exception '通報できません'; end if;
+  if (select count(*) from public.reports where reporter = me and created_at > now() - interval '1 day') >= 10 then raise exception '通報は1日10件までです'; end if;
+  insert into public.reports (reporter, target, reason, detail, evidence)
+    values (me, t, left(coalesce(p ->> 'reason', 'その他'), 40), left(coalesce(p ->> 'detail', ''), 1000), coalesce(p -> 'evidence', '[]'));
+end $$;
+
+-- ---------- 通知オフ（ミュート） ----------
+create or replace function public.set_mute(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); rid uuid := (p ->> 'room')::uuid; u text := p ->> 'until';
+begin
+  if not public.is_member(rid, me) then raise exception 'このトークのメンバーではありません'; end if;
+  update public.room_members set muted_until = case when u is null then null when u = 'forever' then 'infinity'::timestamptz else to_timestamp(u::bigint / 1000.0) end
+   where room_id = rid and user_id = me;
+end $$;
+
+-- ---------- リアクション・投票 ----------
+create or replace function public.react(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); m public.messages;
+begin
+  select * into m from public.messages where id = (p ->> 'id')::bigint;
+  if m.id is null or m.kind <> 'user' or m.unsent or not public.is_member(m.room_id, me) or me = any (m.hidden_for) then raise exception 'リアクションできません'; end if;
+  if p ->> 'emoji' is null then delete from public.reactions where message_id = m.id and user_id = me;
+  else insert into public.reactions (message_id, room_id, user_id, emoji) values (m.id, m.room_id, me, p ->> 'emoji')
+         on conflict (message_id, user_id) do update set emoji = excluded.emoji, created_at = now(); end if;
+end $$;
+
+create or replace function public.vote_poll(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); m public.messages;
+begin
+  select * into m from public.messages where id = (p ->> 'id')::bigint;
+  if m.id is null or m.kind <> 'user' or m.unsent or m.ts > now() or not public.is_member(m.room_id, me) then raise exception '投票できません'; end if;
+  if jsonb_typeof(p -> 'enc') <> 'object' then raise exception '投票の内容が正しくありません'; end if;
+  insert into public.poll_votes (message_id, room_id, user_id, enc) values (m.id, m.room_id, me, p -> 'enc')
+    on conflict (message_id, user_id) do update set enc = excluded.enc, updated_at = now();
+end $$;
+
+-- 予約したメッセージを取り消す（送る時刻の前だけ。消したことは誰にも残らない）
+create or replace function public.cancel_scheduled(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.messages where id = (p ->> 'id')::bigint and sender = public.me() and scheduled and ts > now();
+  if not found then raise exception '取り消せません（すでに送られた可能性があります）'; end if;
+end $$;
+
+-- ---------- パスワードを忘れたときの復元 ----------
+create or replace function public.set_recovery(p jsonb) returns void
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare me uuid := public.me();
+begin
+  if coalesce(p ->> 'verifier', '') = '' or jsonb_typeof(p -> 'priv') <> 'object' then raise exception '復元コードの登録に失敗しました'; end if;
+  insert into public.recovery (id, verifier, priv) values (me, encode(digest(p ->> 'verifier', 'sha256'), 'hex'), p -> 'priv')
+    on conflict (id) do update set verifier = excluded.verifier, priv = excluded.priv, fails = 0, locked_until = null, created_at = now();
+end $$;
+
+-- ログインしていない人が呼ぶ：IDと復元コードが合えば
+--   step=fetch：復元コードで守っておいた秘密鍵を返す（端末で、新しいパスワードで包み直す）
+--   step=set  ：新しいパスワードと、包み直した秘密鍵を保存する（ほかの端末のログインは終わらせる）
+create or replace function public.recover_account(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public, extensions, pg_temp as $$
+declare uid uuid; rc public.recovery;
+begin
+  select id into uid from public.profiles where handle = lower(coalesce(p ->> 'handle', ''));
+  select * into rc from public.recovery where id = uid for update;
+  if uid is null or rc.id is null then return jsonb_build_object('error', 'IDまたは復元コードが正しくありません'); end if;
+  if rc.locked_until is not null and rc.locked_until > now() then return jsonb_build_object('error', '失敗が続いたため、しばらく復元できません。時間をおいて試してください'); end if;
+  if encode(digest(coalesce(p ->> 'verifier', ''), 'sha256'), 'hex') <> rc.verifier then
+    -- 失敗の回数を残すため、エラーにせず結果として返す（エラーにすると回数の記録も取り消されてしまう）
+    update public.recovery set fails = fails + 1,
+      locked_until = case when fails + 1 >= 5 then now() + (interval '15 minutes' * power(2, least(fails + 1 - 5, 6))) end where id = uid;
+    return jsonb_build_object('error', 'IDまたは復元コードが正しくありません');
+  end if;
+  update public.recovery set fails = 0, locked_until = null where id = uid;
+  if coalesce(p ->> 'step', 'fetch') = 'fetch' then return jsonb_build_object('priv', rc.priv); end if;
+  if char_length(coalesce(p ->> 'password', '')) < 20 or jsonb_typeof(p -> 'priv') <> 'object' then raise exception '新しいパスワードが正しくありません'; end if;
+  update auth.users set encrypted_password = crypt(p ->> 'password', gen_salt('bf')) where id = uid;
+  update public.private_data set priv = p -> 'priv' where id = uid;
+  -- ほかの端末のログインを終わらせる（なくした・盗まれた端末からも締め出す）
+  begin delete from auth.refresh_tokens where user_id = uid::text; exception when others then null; end;
+  begin delete from auth.sessions where user_id = uid; exception when others then null; end;
+  -- 2段階認証の端末もなくした人のために、希望すれば解除する
+  if coalesce((p ->> 'reset_mfa')::boolean, false) then delete from auth.mfa_factors where user_id = uid; end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- 自動停止を防ぐための、毎日の軽いアクセス（GitHub Actions から呼ぶ）
+create or replace function public.ping(p jsonb default '{}') returns text
+language sql security definer set search_path = '' as $$ select 'ok ' || (select count(*) from public.profiles)::text $$;
+
+-- 予約送信：1分ごとに、時刻になったメッセージがあれば notify 関数を呼ぶ（pg_cron と pg_net を使う）
+create or replace function public.dispatch_scheduled() returns void
+language plpgsql security definer set search_path = '' as $$
+declare url text := (select value from public.app_config where key = 'notify_url');
+begin
+  if coalesce(url, '') = '' then return; end if;
+  if not exists (select 1 from public.messages where scheduled and not notified and ts <= now() and ts > now() - interval '2 minutes') then return; end if;
+  execute 'select net.http_post(url := $1, body := $2, headers := $3)'
+    using url, jsonb_build_object('secret', (select value from public.app_config where key = 'cron_secret')), '{"Content-Type": "application/json"}'::jsonb;
 end $$;
 
 -- いま開いているトークを知らせる（そのトークの通知は止まる）。room が空なら「どのトークも見ていない」
@@ -661,7 +895,8 @@ declare f text;
 begin
   foreach f in array array['register','set_private','save_profile','find_user','add_friend','remove_friend','bootstrap','create_room','open_dm','invite',
                            'leave_room','ban_member','unban_member','rotate_key','rename_room','set_role','send_message','edit_message','unsend_message','mark_read',
-                           'save_push','delete_push','push_targets','push_gone','make_invite','use_invite','post_story','list_stories','view_story','delete_story','set_viewing'] loop
+                           'save_push','delete_push','push_targets','push_gone','make_invite','use_invite','post_story','list_stories','view_story','delete_story','set_viewing',
+                           'block_user','report_user','set_mute','react','vote_poll','cancel_scheduled','set_recovery'] loop
     execute format('revoke all on function public.%I(jsonb) from public', f);
     if exists (select 1 from pg_roles where rolname = 'anon') then execute format('revoke all on function public.%I(jsonb) from anon', f); end if;
     if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('grant execute on function public.%I(jsonb) to authenticated', f); end if;
@@ -671,7 +906,7 @@ end $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['sys(uuid,text)','drop_member(uuid,uuid)'] loop
+  foreach f in array array['sys(uuid,text)','drop_member(uuid,uuid)','push_payload(bigint)','dispatch_scheduled()'] loop
     execute 'revoke all on function public.' || f || ' from public';
     if exists (select 1 from pg_roles where rolname = 'anon') then execute 'revoke all on function public.' || f || ' from anon'; end if;
     if exists (select 1 from pg_roles where rolname = 'authenticated') then execute 'revoke all on function public.' || f || ' from authenticated'; end if;
@@ -696,6 +931,20 @@ drop policy if exists story_views_read on public.story_views;
 create policy story_views_read on public.story_views for select to authenticated
   using (exists (select 1 from public.stories s where s.id = story_id and s.owner = auth.uid()));
 
+-- ファイルの場所（トークID/ファイル名）から、そのトークのメンバーかを調べる
+create or replace function public.member_of_folder(name text) returns boolean
+language plpgsql stable security definer set search_path = '' as $$
+declare f text := split_part(name, '/', 1);
+begin
+  if f !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then return false; end if;
+  return public.is_member(f::uuid, auth.uid());
+end $$;
+-- リアクション・投票の変化をリアルタイムで受け取るための読み取り許可（投票の中身は暗号化済み）
+drop policy if exists reactions_read on public.reactions;
+create policy reactions_read on public.reactions for select to authenticated using (public.is_member(room_id));
+drop policy if exists poll_votes_read on public.poll_votes;
+create policy poll_votes_read on public.poll_votes for select to authenticated using (public.is_member(room_id));
+
 -- ストーリーのファイル置き場（Supabase の Storage）。自分のフォルダにだけ置けて、見てよい人だけが読める
 do $$
 begin
@@ -710,6 +959,23 @@ begin
     drop policy if exists "stories_remove" on storage.objects;
     create policy "stories_remove" on storage.objects for delete to authenticated
       using (bucket_id = 'stories' and (storage.foldername(name))[1] = auth.uid()::text);
+    -- トークで送る写真・動画・ファイル（暗号化済み）。トークのメンバーだけが置けて、読める
+    insert into storage.buckets (id, name, public) values ('media', 'media', false) on conflict (id) do nothing;
+    drop policy if exists "media_upload" on storage.objects;
+    create policy "media_upload" on storage.objects for insert to authenticated
+      with check (bucket_id = 'media' and public.member_of_folder(name) and public.aal_ok());
+    drop policy if exists "media_download" on storage.objects;
+    create policy "media_download" on storage.objects for select to authenticated
+      using (bucket_id = 'media' and public.member_of_folder(name));
+    drop policy if exists "media_remove" on storage.objects;
+    begin
+      create policy "media_remove" on storage.objects for delete to authenticated using (bucket_id = 'media' and owner_id = auth.uid()::text);
+    exception when undefined_column then
+      begin
+        create policy "media_remove" on storage.objects for delete to authenticated using (bucket_id = 'media' and owner = auth.uid());
+      exception when undefined_column then raise notice 'Storage の持ち主の列が見つからないため、ファイルの削除は許可しません';
+      end;
+    end;
   end if;
 end $$;
 
@@ -725,5 +991,32 @@ begin
     begin alter publication supabase_realtime add table public.profiles;     exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table public.stories;      exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table public.story_views;  exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.reactions;    exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table public.poll_votes;   exception when duplicate_object then null; end;
   end if;
 end $$;
+
+-- ログインしていなくても呼べる関数（復元・自動停止対策・予約送信の通知）。それぞれ中で合言葉やコードを確かめる
+do $$
+declare f text;
+begin
+  foreach f in array array['recover_account','ping','push_due'] loop
+    execute format('revoke all on function public.%I(jsonb) from public', f);
+    if exists (select 1 from pg_roles where rolname = 'anon') then execute format('grant execute on function public.%I(jsonb) to anon', f); end if;
+    if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('grant execute on function public.%I(jsonb) to authenticated', f); end if;
+  end loop;
+end $$;
+
+-- 予約送信の通知：1分ごとに時刻になったメッセージを調べる（Supabase の pg_cron・pg_net を使う。使えない環境では何もしない）
+do $$
+begin
+  begin create extension if not exists pg_net; exception when others then raise notice 'pg_net を使えません：%', sqlerrm; end;
+  begin create extension if not exists pg_cron; exception when others then raise notice 'pg_cron を使えません：%', sqlerrm; end;
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    execute $q$select cron.schedule('yururi-scheduled', '* * * * *', 'select public.dispatch_scheduled()')$q$;
+  end if;
+exception when others then raise notice '予約送信の自動処理を設定できませんでした：%', sqlerrm;
+end $$;
+
+-- ★ 予約送信の通知に使う notify 関数のURL（別のプロジェクトで使うときは、ここを自分のプロジェクトのURLに変える）
+update public.app_config set value = 'https://jyndazncandzrrbwppdx.supabase.co/functions/v1/notify' where key = 'notify_url';

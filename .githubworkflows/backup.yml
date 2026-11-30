@@ -1,0 +1,55 @@
+# データベースを毎日書き出し、暗号化して保存します（30日分）。
+# 公開リポジトリでは保存したファイルを他人もダウンロードできるため、必ず暗号化してから保存します。
+# 必要な設定（Settings → Secrets and variables → Actions → New repository secret）：
+#   SUPABASE_DB_URL  … Supabase の「Connect」→「Session pooler」の接続文字列（[YOUR-PASSWORD] をデータベースのパスワードに置き換えたもの）
+#   BACKUP_PASSWORD  … バックアップを暗号化する合言葉（長く、ほかで使っていないもの。なくすと復元できません）
+# 写真・動画・ストーリーのファイル（Storage）は含みません。メッセージは暗号化されたまま保存されます。
+name: データのバックアップ（暗号化）
+
+on:
+  schedule:
+    - cron: '43 18 * * *'  # 毎日 3:43（日本時間）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      PASS: ${{ secrets.BACKUP_PASSWORD }}
+    steps:
+      - name: 設定の確認
+        run: |
+          if [ -z "$DB_URL" ] || [ -z "$PASS" ]; then
+            echo "::error::Settings → Secrets and variables → Actions に SUPABASE_DB_URL と BACKUP_PASSWORD を登録してください"
+            exit 1
+          fi
+          if [ ${#PASS} -lt 16 ]; then echo "::error::BACKUP_PASSWORD は16文字以上にしてください"; exit 1; fi
+
+      - name: データを書き出す
+        run: |
+          set -euo pipefail
+          # Supabase のデータベース（Postgres 15〜17）を、新しい版の pg_dump で書き出す
+          docker run --rm -e DB_URL postgres:17 \
+            sh -c 'pg_dump "$DB_URL" --schema=public --schema=auth --no-owner --no-privileges --format=custom' > dump.pgdump
+          ls -l dump.pgdump
+
+      - name: 暗号化する（元のファイルは消す）
+        run: |
+          set -euo pipefail
+          day=$(TZ=Asia/Tokyo date +%Y-%m-%d)
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:PASS -in dump.pgdump -out "yururi-backup-$day.pgdump.enc"
+          shred -u dump.pgdump 2>/dev/null || rm -f dump.pgdump
+          echo "FILE=yururi-backup-$day.pgdump.enc" >> "$GITHUB_ENV"
+
+      - name: 保存する（30日間）
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.FILE }}
+          path: ${{ env.FILE }}
+          retention-days: 30
+          if-no-files-found: error
