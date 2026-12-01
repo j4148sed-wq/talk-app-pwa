@@ -925,14 +925,37 @@ function failAuth(k) { const a = AUTH[k] || (AUTH[k] = { fails: 0, until: 0 }); 
 /* ---------- 端末内への保存（IndexedDB）----------
    試用モード：アカウント・トーク・設定をまるごと保存（本文は暗号文のまま。鍵はパスワードで守られている）
    サーバーモード：この端末だけの設定（ピン留め・非表示・削除など）を保存 */
-const DBN = 'talkapp', ST = 'kv';
+/* 同じアカウントの GitHub Pages のアプリは、すべて同じサイト（○○.github.io）として扱われ、保存場所を共有してしまう。
+   ほかのアプリとぶつからないよう、置いてある場所（例：/talk-app-pwa/）ごとに保存の名前を分ける */
+const APP_NS = (location.protocol === 'file:' ? '' : location.pathname.replace(/[^/]*$/, '')) || '/';
+const NS_SUFFIX = APP_NS === '/' ? '' : ':' + APP_NS;
+const LEGACY_DBN = 'talkapp', DBN = 'talkapp' + NS_SUFFIX, ST = 'kv';
 let dbp = null;
+const openDb = name => new Promise((res, rej) => {
+  try { const q = indexedDB.open(name, 1); q.onupgradeneeded = () => q.result.createObjectStore(ST); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }
+  catch (e) { rej(e); }
+});
 function db() {
-  if (!dbp) dbp = new Promise((res, rej) => {
-    try { const q = indexedDB.open(DBN, 1); q.onupgradeneeded = () => q.result.createObjectStore(ST); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }
-    catch (e) { rej(e); }
-  });
+  if (!dbp) dbp = openDb(DBN).then(d => DBN === LEGACY_DBN ? d : migrateLegacyDb(d));
   return dbp;
+}
+// 以前の版で共通の名前に保存したデータがあれば、1回だけ新しい置き場所に写す（元のデータは消さない）
+async function migrateLegacyDb(d) {
+  try {
+    const count = await new Promise((res, rej) => { const q = d.transaction(ST).objectStore(ST).count(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+    if (count || localStorage.getItem('talkapp-migrated' + NS_SUFFIX)) return d;
+    if (indexedDB.databases && !(await indexedDB.databases()).some(x => x.name === LEGACY_DBN)) return d;
+    const old = await openDb(LEGACY_DBN);
+    const rows = await new Promise((res, rej) => {
+      const out = [], q = old.transaction(ST).objectStore(ST).openCursor();
+      q.onsuccess = () => { const c = q.result; if (c) { out.push([c.key, c.value]); c.continue(); } else res(out); };
+      q.onerror = () => rej(q.error);
+    });
+    old.close();
+    if (rows.length) await new Promise((res, rej) => { const t = d.transaction(ST, 'readwrite'); for (const [k, v] of rows) t.objectStore(ST).put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); });
+    localStorage.setItem('talkapp-migrated' + NS_SUFFIX, '1');
+  } catch (e) { /* 写せなくても、ログインし直せば使える */ }
+  return d;
 }
 async function dbGet(k) {
   try { const d = await db(); return await new Promise((res, rej) => { const q = d.transaction(ST).objectStore(ST).get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
@@ -970,7 +993,12 @@ function saveSoon() {
 let sb = null, ME = null, rtChan = null, refreshTimer = null, refreshing = null, refreshAgain = false, pollTimer = null, lastTypingSent = 0;
 const typingChans = new Map();
 const emailFor = h => String(h).toLowerCase() + '@' + (CFG.emailDomain || 'example.com'); // ログイン用の内部アドレス（メールは送られない）
-function initServer() { sb = window.supabase.createClient(CFG.supabaseUrl, CFG_KEY, { auth: { persistSession: true, storageKey: 'talkapp-auth', autoRefreshToken: true, detectSessionInUrl: false } }); }
+function initServer() {
+  // ログイン情報の保存名も、置いてある場所ごとに分ける（以前の名前で保存されていれば引き継ぐ）
+  const key = 'talkapp-auth' + NS_SUFFIX;
+  try { if (key !== 'talkapp-auth' && !localStorage.getItem(key) && localStorage.getItem('talkapp-auth')) localStorage.setItem(key, localStorage.getItem('talkapp-auth')); } catch (e) { /* 引き継げなくてもログインし直せばよい */ }
+  sb = window.supabase.createClient(CFG.supabaseUrl, CFG_KEY, { auth: { persistSession: true, storageKey: key, autoRefreshToken: true, detectSessionInUrl: false } });
+}
 async function rpc(name, p = {}) {
   const { data, error } = await sb.rpc(name, { p });
   if (error) throw new Error(error.message || '通信に失敗しました');
@@ -2923,7 +2951,7 @@ function storyOwners(u) { // ストーリーがある友だち（まだ見てい
 }
 const storyUnseen = (u, owner) => storiesOf(u, owner).some(s => !s.seen);
 // 自分のストーリーを自分で見たかどうか（この端末に覚えておく）
-const ownSeenKey = u => 'talkapp-ownseen:' + u;
+const ownSeenKey = u => 'talkapp-ownseen' + NS_SUFFIX + ':' + u;
 function ownSeen(u) { try { return new Set(JSON.parse(localStorage.getItem(ownSeenKey(u)) || '[]')); } catch (e) { return new Set(); } }
 function markOwnSeen(u, id) { try { const st = ownSeen(u); st.add(id); localStorage.setItem(ownSeenKey(u), JSON.stringify([...st].slice(-60))); } catch (e) { /* 覚えられなくても見られる */ } }
 function ringAv(u, owner, html) { // ストーリーがある人のアイコンに輪を付ける：まだ見ていないものがあれば緑、全部見たら灰色

@@ -2,9 +2,14 @@
    ・アプリ本体とアイコンをインストール時に保存し、電波がなくても起動できるようにする
    ・外部ライブラリとフォントは、初回に読み込んだものを保存して再利用する
    アプリを更新したら、VERSION の数字を上げてください（古い保存データが入れ替わります） */
-const VERSION = 'v20';
-const APP_CACHE = 'talk-app-' + VERSION;
-const CDN_CACHE = 'talk-cdn-' + VERSION;
+const VERSION = 'v21';
+/* 同じアカウントの GitHub Pages のアプリは、同じサイト（○○.github.io）として保存場所を共有する。
+   ほかのアプリの保存データを消したり使ったりしないよう、保存の名前に「このアプリの場所」を入れる */
+const SCOPE = self.registration.scope;               // 例：https://○○.github.io/talk-app-pwa/
+const PREFIX = 'yururi|' + SCOPE + '|';
+const APP_CACHE = PREFIX + 'app-' + VERSION;
+const CDN_CACHE = PREFIX + 'cdn-' + VERSION;
+const fromAppCache = req => caches.open(APP_CACHE).then(c => c.match(req));
 const APP_FILES = [
   './',
   './index.html',
@@ -25,7 +30,18 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== APP_CACHE && k !== CDN_CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.map(async k => {
+        if (k === APP_CACHE || k === CDN_CACHE) return;
+        // このアプリの古い版の保存データだけを消す
+        if (k.startsWith(PREFIX)) return caches.delete(k);
+        // 以前の版の名前（talk-app-○○／talk-cdn-○○）は、中身がこのアプリの場所のものだけ消す（ほかのアプリのものは残す）
+        if (/^talk-(app|cdn)-v\d+$/.test(k)) {
+          const reqs = await (await caches.open(k)).keys();
+          const ours = reqs.some(r => r.url.startsWith(SCOPE));
+          const others = reqs.some(r => new URL(r.url).origin === self.location.origin && !r.url.startsWith(SCOPE));
+          if (ours && !others) return caches.delete(k);
+        }
+      })))
       .then(() => self.clients.claim())
   );
 });
@@ -40,7 +56,7 @@ self.addEventListener('fetch', event => {
     event.respondWith(
       fetch(req)
         .then(res => { const copy = res.clone(); caches.open(APP_CACHE).then(c => c.put('./index.html', copy)); return res; })
-        .catch(() => caches.match('./index.html'))
+        .catch(() => fromAppCache('./index.html'))
     );
     return;
   }
@@ -58,11 +74,11 @@ self.addEventListener('fetch', event => {
   }
 
   // 同じサイト内のファイル（設定・アイコンなど）：まずネットから最新を取り、つながらなければ保存した版
-  if (url.origin === self.location.origin) {
+  if (url.origin === self.location.origin && req.url.startsWith(SCOPE)) {
     event.respondWith(
       fetch(req)
         .then(res => { if (res.ok) { const copy = res.clone(); caches.open(APP_CACHE).then(c => c.put(req, copy)); } return res; })
-        .catch(() => caches.match(req))
+        .catch(() => fromAppCache(req))
     );
   }
 });
@@ -89,7 +105,8 @@ self.addEventListener('notificationclick', event => {
   event.notification.close();
   const room = event.notification.data && event.notification.data.room;
   event.waitUntil((async () => {
-    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    // 同じサイトのほかのアプリの画面は選ばない（このアプリの場所の画面だけ）
+    const wins = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter(c => c.url.startsWith(SCOPE));
     for (const c of wins) {
       if ('focus' in c) { c.postMessage({ type: 'open-room', room }); return c.focus(); }
     }
