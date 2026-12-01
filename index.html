@@ -512,6 +512,10 @@ mark{background:#ffe066;color:#000;border-radius:3px;padding:0 1px}
 .muterow .mlabel svg{width:16px;height:16px;color:var(--sub)}
 .muterow select{font:inherit;font-size:14px;padding:5px 8px;border-radius:9px;border:1px solid var(--line);background:var(--screen);color:var(--ink);max-width:60%}
 .mutenote{margin:2px 0 8px;font-size:11px;color:var(--sub)}
+.vexp{position:absolute;left:8px;bottom:6px;color:#fff;font-size:11px;background:rgba(0,0,0,.5);border-radius:6px;padding:1px 6px}
+.bub.fileb.gone{opacity:.75;cursor:default}
+.instbanner{background:light-dark(#eaf8ef,#16301f);border-color:light-dark(#bfe8cd,#2d5a3c)}
+.instbanner svg{width:16px;height:16px;vertical-align:-3px;margin-right:4px;color:var(--accent)}
 </style>
 </head>
 <body>
@@ -1590,8 +1594,10 @@ function render() {
    iPhone・iPad：自動では追加できないので、共有ボタンからの手順を案内する
    LINEなどのアプリの中で開いた場合：そのままでは追加できないので、ブラウザで開き直してもらう */
 let installEvt = null, installDone = false, installHide = false;
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; renderInstall(); });
-addEventListener('appinstalled', () => { installEvt = null; installDone = true; renderInstall(); });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; renderInstall(); try { render(); } catch (x) { /* 起動中は描かない */ } });
+addEventListener('appinstalled', () => { installEvt = null; installDone = true; renderInstall(); try { render(); } catch (x) { /* 起動中は描かない */ } });
+// ログインしたあとのホームにも、インストールの案内を出す（ログイン画面の案内は、ログイン後は見えないため）
+const showInstallBanner = () => !!installEvt && !standalone() && !installHide && canInstallHere();
 const UA = navigator.userAgent;
 const isLINE = () => /\bLine\//i.test(UA);
 const inAppBrowser = () => isLINE() || /FBAN|FBAV|FB_IAB|Instagram|Twitter|MicroMessenger|KAKAOTALK|YJApp|; wv\)/i.test(UA);
@@ -1633,7 +1639,7 @@ async function doInstall() {
   const ev = installEvt; installEvt = null;
   ev.prompt();
   try { const c = await ev.userChoice; if (c && c.outcome === 'accepted') installDone = true; } catch (e) { /* 何もしない */ }
-  renderInstall();
+  renderInstall(); try { render(); } catch (e) { /* 起動中は描かない */ }
 }
 
 // 試用モードのログイン画面：アカウントがなければサンプル作成ボタン、サンプルがあればIDとパスワードの表
@@ -1731,6 +1737,8 @@ function openSettings(i) {
     <h4>セキュリティ</h4>
     <p class="hint">2段階認証：${S.users[u].totp ? 'オン' : 'オフ'}。この端末ではログインしたままになります（自分でログアウトするか、1か月使わなかったときにログアウトします）。</p>
     <div class="btnrow"><button type="button" data-do="2fa">2段階認証を${S.users[u].totp ? 'オフにする' : '設定する'}</button><button type="button" data-do="chpw">パスワードを変更</button></div>
+    ${standalone() || !canInstallHere() ? '' : installEvt ? '<div class="btnrow"><button type="button" class="primary" data-install="1">アプリとしてインストール</button></div>'
+      : `<p class="hint">アプリとしてインストールするには、ブラウザのメニュー（︙）から「${isIOS() ? '共有 → ホーム画面に追加' : 'キャスト、保存、共有 → ページをアプリとしてインストール'}」を選んでください。アドレスバーの右にあるインストールのアイコンからもできます。</p>`}
     <p class="legallinks"><button type="button" class="linkbtn" data-legal="terms">利用規約</button>・<button type="button" class="linkbtn" data-legal="privacy">プライバシーポリシー</button></p>
     ${SERVER ? `<div class="btnrow"><button type="button" data-do="recsetup">復元コードを${S.recovery && S.recovery[u] ? '作り直す' : '作る'}</button></div>` : ''}
     <div class="btnrow"><button type="button" class="danger" data-do="logout">ログアウト</button></div>${closeBtn}`);
@@ -2047,6 +2055,7 @@ function renderHome(i) {
     <div class="htop"><div class="hleft"><div class="hcard"><button type="button" class="meav" data-meav="1" aria-label="ストーリーを投稿・プロフィールを編集">${ringAv(u, u, avHtml(u, 'av big'))}</button><div class="hinfo"><b>${esc(me.name)}</b><span>${esc(me.bio || 'ひとことは未設定です')}</span><small>ID：${esc(me.uid)}</small><small>${me.bday ? `誕生日：${bdayText(u, false)}（${me.bdayShow ? (me.bdayYear ? '年も含めて公開中' : '月日のみ公開中') : '非公開'}）` : '誕生日：未設定'}</small></div></div>
     ${daysToBday(u) === 0 && me.bday ? `<p class="bnote">${CAKE}<span>お誕生日おめでとうございます！</span></p>` : ''}</div>
     <div class="hright btnrow"><button type="button" data-do="myprof">プロフィールを編集</button><button type="button" class="primary" data-addfriend="1">友だち追加</button></div></div>
+    ${showInstallBanner() ? `<div class="recbanner instbanner" role="note"><span>${ic('plus')}この${isIOS() ? '端末' : /Android/i.test(UA) ? 'スマホ' : 'PC'}に<b>アプリとしてインストール</b>できます。通知も受け取りやすくなります。</span><button type="button" class="mini primary" data-install="1">インストール</button><button type="button" class="mini" data-insthide="1" aria-label="閉じる">×</button></div>` : ''}
     ${SERVER && S.recovery && S.recovery[u] === false ? `<div class="recbanner" role="note"><span>パスワードを忘れたときのために、<b>復元コード</b>を作っておきましょう。</span><button type="button" class="mini primary" data-do="recsetup">作る</button></div>` : ''}
     ${storyStrip(i)}
     ${reqs.length ? `<h4>あなたを友だちに追加した人</h4>${reqs.map(x => `<div class="frow">${avHtml(x, 'av', true)}<span class="n">${esc(uname(x))}<small>友だちに追加しますか？</small></span><button type="button" class="mini primary" data-addfr="${x}">追加</button><button type="button" class="mini" data-rmreq="${x}">削除</button></div>`).join('')}` : ''}
@@ -3560,7 +3569,8 @@ phones.addEventListener('click', e => {
 /* ---------- トークで送る写真・動画・ファイル ----------
    ・ファイルは送る端末で、ファイルごとの新しい鍵で暗号化してから置く（Storage の media）
    ・その鍵と小さな見本画像は、メッセージ本文に入れてトークの鍵で暗号化する。トークのメンバーしか開けない */
-const FILE_MARK = '⁣FILE:', MEDIA_MAX = 45 * 1024 * 1024;
+const FILE_MARK = '⁣FILE:', MEDIA_MAX = 45 * 1024 * 1024, MEDIA_KEEP = 3 * DAY; // 送ってから3日でファイルを削除する
+const mediaGone = m => Date.now() - m.ts > MEDIA_KEEP;
 const isFileText = t => typeof t === 'string' && t.startsWith(FILE_MARK);
 function fileInfo(t) { try { return JSON.parse(t.slice(FILE_MARK.length)); } catch (e) { return null; } }
 const fmtSize = n => n >= 1048576 ? (n / 1048576).toFixed(1) + 'MB' : n >= 1024 ? Math.round(n / 1024) + 'KB' : n + 'B';
@@ -3664,17 +3674,21 @@ async function mediaUrl(f) {
 }
 function fileBubble(i, m, u, mine) {
   const f = fileInfo(tx(m, u)) || {}, up = f.up || m.pending;
+  const kind = f.k === 'image' ? '写真' : f.k === 'video' ? '動画' : 'ファイル';
+  if (!up && mediaGone(m)) return `<button type="button" class="bub fileb gone" data-m="${m.id}" id="b${i}-${m.id}"><span class="fic">🗑️</span><span class="fname"><b>${kind}${f.k === 'file' ? '「' + esc(f.n || '') + '」' : ''}</b><small>保存期間（3日）が過ぎたため削除されました</small></span></button>`;
+  const until = up ? '' : `<span class="vexp">${md(m.ts + MEDIA_KEEP)}まで</span>`;
   const ratio = f.w && f.h ? `aspect-ratio:${f.w}/${f.h}` : 'aspect-ratio:4/3';
   if (f.k === 'image' || f.k === 'video') return `<button type="button" class="bub mediab${up ? ' pend' : ''}" data-m="${m.id}" id="b${i}-${m.id}" data-openmedia="${m.id}" aria-label="${f.k === 'image' ? '写真' : '動画'}を開く">
       ${f.t ? `<img src="${f.t}" alt="" style="${ratio}">` : `<span class="noth" style="${ratio}">${f.k === 'image' ? '📷' : '🎬'}</span>`}
-      ${f.k === 'video' ? `<span class="playic">▶</span>${f.d ? `<span class="vdur">${fmtDur(f.d)}</span>` : ''}` : ''}${up ? '<span class="upl">送信中…</span>' : ''}</button>`;
+      ${f.k === 'video' ? `<span class="playic">▶</span>${f.d ? `<span class="vdur">${fmtDur(f.d)}</span>` : ''}` : ''}${up ? '<span class="upl">送信中…</span>' : until}</button>`;
   return `<button type="button" class="bub fileb${up ? ' pend' : ''}" data-m="${m.id}" id="b${i}-${m.id}" data-openmedia="${m.id}" aria-label="ファイルを開く">
-      <span class="fic">📎</span><span class="fname"><b>${esc(f.n || 'ファイル')}</b><small>${fmtSize(f.s || 0)}${up ? '・送信中…' : '・押して保存'}</small></span></button>`;
+      <span class="fic">📎</span><span class="fname"><b>${esc(f.n || 'ファイル')}</b><small>${fmtSize(f.s || 0)}${up ? '・送信中…' : `・押して保存（${md(m.ts + MEDIA_KEEP)}まで）`}</small></span></button>`;
 }
 // 開く：写真・動画は全画面で表示、ファイルは保存
 async function openMedia(i, id) {
   const m = msgOf(id), u = P[i].user; if (!m) return;
   const f = fileInfo(tx(m, u)); if (!f || f.up || !f.key) return;
+  if (mediaGone(m)) return toast(i, '保存期間（3日）が過ぎたため、削除されました');
   const el = storyBox(i); el.className = 'story media';
   el.innerHTML = `<div class="st-top"><button type="button" class="st-x" data-stclose="1" aria-label="閉じる">×</button><span class="sp"></span><a class="st-tool" id="msave${i}" aria-label="保存" hidden>保存</a></div>
     <div class="mview" id="mview${i}"><div class="st-load">読み込み中…</div></div>`;
@@ -3683,8 +3697,19 @@ async function openMedia(i, id) {
     box.innerHTML = f.k === 'image' ? `<img src="${url}" alt="">` : f.k === 'video' ? `<video src="${url}" controls playsinline autoplay></video>`
       : `<div class="fview"><span class="fic big">📎</span><b>${esc(f.n)}</b><small>${fmtSize(f.s || 0)}</small><p class="hint">右上の「保存」で端末に保存できます。</p></div>`;
     const a = $('msave' + i); a.href = url; a.download = f.n || 'file'; a.hidden = false;
-  } catch (e) { const box = $('mview' + i); if (box) box.innerHTML = `<div class="st-load">${esc(e.message)}</div>`; }
+  } catch (e) { const box = $('mview' + i); if (box) box.innerHTML = `<div class="st-load">${Date.now() - m.ts > MEDIA_KEEP - HOUR ? '保存期間（3日）が過ぎたため、削除されました' : esc(e.message)}</div>`; }
 }
+// 試用モード：この端末に置いたファイルも3日で消す（サーバー版はサーバーが1日1回消す）
+const cleanedMedia = new Set();
+async function cleanupLocalMedia() {
+  if (SERVER) return;
+  for (const u of Object.keys(SESS)) for (const m of S.msgs) {
+    if (!mediaGone(m) || cleanedMedia.has(m.id)) continue;
+    const d = SESS[u].dec.get(m.id); if (!d || !isFileText(d.text)) continue;
+    const f = fileInfo(d.text); cleanedMedia.add(m.id); if (f && f.p) await fileStore.del([f.p]);
+  }
+}
+setInterval(cleanupLocalMedia, 10 * MIN); setTimeout(cleanupLocalMedia, 5000);
 // ＋ボタン：写真・カメラ・ファイル・アンケート・日程調整・予約送信
 function openAttach(i) {
   const r = room(P[i].room); if (!r) return;
@@ -3696,7 +3721,7 @@ function openAttach(i) {
       <button type="button" class="atile" data-mkpoll="poll">${ic('poll')}<span>アンケート</span></button>
       <button type="button" class="atile" data-mkpoll="date">${ic('calendar')}<span>日程調整</span></button>
       <button type="button" class="atile" data-schedule="1">${ic('clock')}<span>予約送信</span></button>
-    </div><p class="hint">写真・動画・ファイルは1つ45MBまで、1度に10個まで送れます。暗号化して送るので、トークのメンバーしか開けません。</p>${closeBtn}`);
+    </div><p class="hint">写真・動画・ファイルは1つ45MBまで、1度に10個まで送れます。暗号化して送るので、トークのメンバーしか開けません。<br><b>送ってから3日で削除されます。</b>残したいものは、開いて「保存」してください。</p>${closeBtn}`);
 }
 phones.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.attachfile) { const i = +t.closest('.phone').dataset.i; const fl = [...(t.files || [])]; t.value = ''; sendFiles(i, fl); } });
 
@@ -3803,19 +3828,23 @@ async function submitPoll(i, f) {
   closeSheet(i); await sendSpecial(i, r.id, POLL_MARK + JSON.stringify(pl));
 }
 // 予約送信：時刻になると相手のトークに表示され、通知も届く
+const SCHEDULE_MAX = 3;
+const myScheduled = u => S.msgs.filter(m => m.sender === u && m.scheduled && m.ts > Date.now() && !m.unsent).length;
 function openSchedule(i) {
+  if (myScheduled(P[i].user) >= SCHEDULE_MAX) return toast(i, `予約できるのは同時に${SCHEDULE_MAX}件までです。送られるのを待つか、予約を取り消してください`);
   const iso = t => { const d = new Date(t - new Date(t).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
   const def = Math.ceil((Date.now() + HOUR) / (15 * MIN)) * 15 * MIN, cur = $('in' + i).value;
   showSheet(i, `<form class="schedform" data-i="${i}"><h3>予約送信</h3>
     <label class="fld">メッセージ<textarea name="text" rows="4" maxlength="5000" required>${esc(cur)}</textarea></label>
     <label class="fld">送る日時<input type="datetime-local" name="at" required value="${iso(def)}" min="${iso(Date.now() + 2 * MIN)}" max="${iso(Date.now() + 31 * DAY)}"></label>
-    <p class="hint">1分後〜31日後まで予約できます。送る時刻までは、相手には見えません。予約は、送る時刻の前なら取り消せます。</p>
+    <p class="hint">1分後〜31日後まで予約できます（同時に${SCHEDULE_MAX}件まで。今の予約：${myScheduled(P[i].user)}件）。送る時刻までは、相手には見えません。予約は、送る時刻の前なら取り消せます。</p>
     <div class="btnrow"><button type="button" data-do="close">やめる</button><button type="submit" class="primary">予約する</button></div></form>`);
 }
 async function submitSchedule(i, f) {
   const fd = new FormData(f), text = String(fd.get('text') || '').trim(), at = new Date(String(fd.get('at'))).getTime(), r = room(P[i].room);
   if (!text || !r) return;
   if (!(at > Date.now() + MIN) || at > Date.now() + 31 * DAY) return toast(i, '送る日時は、1分後から31日後までにしてください');
+  if (myScheduled(P[i].user) >= SCHEDULE_MAX) return toast(i, `予約できるのは同時に${SCHEDULE_MAX}件までです`);
   closeSheet(i);
   if ($('in' + i).value.trim() === text) { $('in' + i).value = ''; updateSend(i); }
   const m = await sendSpecial(i, r.id, text, { ts: at, scheduled: true, mentions: mentionsIn(text, r, P[i].user) });
@@ -4041,7 +4070,7 @@ function legalHtml(kind) {
     <li><b>通知サービス</b>（Apple・Google など）：通知の文面は「誰から」「どのトーク」「着信」などだけで、メッセージ本文は含みません</li>
     <li><b>通話</b>：通話では端末どうしが直接つながるため、相手の端末に自分のIPアドレスが伝わります。また、接続先を調べるために Google・Cloudflare のサーバーにアクセスします</li></ul>
   <h4>5. 第三者への提供</h4><p>法令に基づく場合を除き、本人の同意なく第三者に提供しません。</p>
-  <h4>6. 保存期間</h4><ul><li>アカウントの情報：アカウントを削除するまで</li><li>ストーリー：24時間（ファイルは投稿した人が次にアプリを開いたときに削除）</li><li>バックアップ：30日間</li><li>通報：対応が終わってから必要な期間</li></ul>
+  <h4>6. 保存期間</h4><ul><li>アカウントの情報：アカウントを削除するまで</li><li>トークで送った写真・動画・ファイル：3日（その後、サーバーから削除）</li><li>ストーリー：24時間（ファイルは投稿した人が次にアプリを開いたときに削除）</li><li>バックアップ：30日間</li><li>通報：対応が終わってから必要な期間</li></ul>
   <h4>7. 安全のための取り組み</h4><p>端末での暗号化、パスワードを受け取らない仕組み、2段階認証、データベースのアクセス制限などで情報を守っています。</p>
   <h4>8. 開示・訂正・削除のお願い</h4><p>自分の情報の開示・訂正・削除、アカウントの削除を希望する場合は、下記の連絡先にご連絡ください。プロフィールはアプリの中でいつでも変更できます。</p>
   <h4>9. 変更</h4><p>このポリシーを変更する場合は、本サービス内でお知らせします。</p>
@@ -4116,7 +4145,7 @@ phones.addEventListener('click', e => {
   else if (d.act) doAct(i, d.act);
   else if (d.undo) cancelPending(i, +d.undo);
   else if (d.install) doInstall();
-  else if (d.insthide) { installHide = true; renderInstall(); }
+  else if (d.insthide) { installHide = true; renderInstall(); render(); }
   else if (d.copyurl) copyText(isLINE() ? externalUrl() : location.href.replace(/#.*$/, '')).then(ok => toast(i, ok ? 'URLをコピーしました。ブラウザに貼り付けて開いてください' : 'コピーできませんでした'));
   else if (d.hist) openHistory(i, +d.hist);
   else if (d.goto) goto(i, +d.goto);

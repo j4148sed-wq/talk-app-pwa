@@ -645,6 +645,9 @@ begin
     at := to_timestamp((p ->> 'send_at')::bigint / 1000.0);
     if at < now() + interval '30 seconds' or at > now() + interval '31 days' then raise exception '予約できるのは1分後から31日後までです'; end if;
     if p ->> 'call' is not null then raise exception '通話の記録は予約できません'; end if;
+    if (select count(*) from public.messages where sender = me and scheduled and ts > now() and not unsent) >= 3 then
+      raise exception '予約できるのは同時に3件までです。送られるのを待つか、予約を取り消してください';
+    end if;
   end if;
   -- 1対1で相手にブロックされていたら、相手には届けない（送った人には分からないようにする）
   if r.type = 'dm' then
@@ -853,6 +856,32 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- ---------- 保存期間が過ぎたファイルの片付け ----------
+-- トークの写真・動画・ファイルは3日、ストーリーは24時間（＋余裕1時間）で消す。
+-- Storage のファイルは SQL からは消せないため、notify 関数が Storage の仕組みで消す（ここでは消す対象を返すだけ）
+create or replace function public.expired_files(p jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if coalesce(p ->> 'secret', '') <> (select value from public.app_config where key = 'cron_secret') then raise exception '合言葉が違います'; end if;
+  if not exists (select 1 from pg_namespace where nspname = 'storage') then return '{}'::jsonb; end if;
+  return jsonb_build_object(
+    'media', coalesce((select jsonb_agg(name) from (select o.name from storage.objects o
+               where o.bucket_id = 'media' and o.created_at < now() - interval '3 days' order by o.created_at limit 500) x), '[]'),
+    'stories', coalesce((select jsonb_agg(name) from (select o.name from storage.objects o
+               where o.bucket_id = 'stories' and o.created_at < now() - interval '25 hours' order by o.created_at limit 500) x), '[]'));
+end $$;
+
+-- 1日1回、片付けを notify 関数に頼む（pg_cron・pg_net）。期限切れのストーリーの記録もここで消す
+create or replace function public.dispatch_cleanup() returns void
+language plpgsql security definer set search_path = '' as $$
+declare url text := (select value from public.app_config where key = 'notify_url');
+begin
+  delete from public.stories where expires_at < now() - interval '1 day';
+  if coalesce(url, '') = '' then return; end if;
+  execute 'select net.http_post(url := $1, body := $2, headers := $3)'
+    using url, jsonb_build_object('secret', (select value from public.app_config where key = 'cron_secret'), 'task', 'cleanup'), '{"Content-Type": "application/json"}'::jsonb;
+end $$;
+
 -- 自動停止を防ぐための、毎日の軽いアクセス（GitHub Actions から呼ぶ）
 create or replace function public.ping(p jsonb default '{}') returns text
 language sql security definer set search_path = '' as $$ select 'ok ' || (select count(*) from public.profiles)::text $$;
@@ -906,7 +935,7 @@ end $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['sys(uuid,text)','drop_member(uuid,uuid)','push_payload(bigint)','dispatch_scheduled()'] loop
+  foreach f in array array['sys(uuid,text)','drop_member(uuid,uuid)','push_payload(bigint)','dispatch_scheduled()','dispatch_cleanup()'] loop
     execute 'revoke all on function public.' || f || ' from public';
     if exists (select 1 from pg_roles where rolname = 'anon') then execute 'revoke all on function public.' || f || ' from anon'; end if;
     if exists (select 1 from pg_roles where rolname = 'authenticated') then execute 'revoke all on function public.' || f || ' from authenticated'; end if;
@@ -1000,7 +1029,7 @@ end $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['recover_account','ping','push_due'] loop
+  foreach f in array array['recover_account','ping','push_due','expired_files'] loop
     execute format('revoke all on function public.%I(jsonb) from public', f);
     if exists (select 1 from pg_roles where rolname = 'anon') then execute format('grant execute on function public.%I(jsonb) to anon', f); end if;
     if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('grant execute on function public.%I(jsonb) to authenticated', f); end if;
@@ -1014,6 +1043,7 @@ begin
   begin create extension if not exists pg_cron; exception when others then raise notice 'pg_cron を使えません：%', sqlerrm; end;
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
     execute $q$select cron.schedule('yururi-scheduled', '* * * * *', 'select public.dispatch_scheduled()')$q$;
+    execute $q$select cron.schedule('yururi-cleanup', '17 19 * * *', 'select public.dispatch_cleanup()')$q$;  -- 毎日 4:17（日本時間）
   end if;
 exception when others then raise notice '予約送信の自動処理を設定できませんでした：%', sqlerrm;
 end $$;

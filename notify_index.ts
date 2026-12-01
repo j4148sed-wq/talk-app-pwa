@@ -130,6 +130,8 @@ Deno.serve(async (req: Request) => {
   if (problem) return json({ error: problem }, 500);
   try {
     const body = await req.json();
+    // 1日1回の片付け（合言葉つき）：保存期間が過ぎた写真・動画・ファイル（3日）とストーリー（24時間）を Storage から消す
+    if (body.task === 'cleanup' && typeof body.secret === 'string') return json(await cleanup(body.secret));
     // 予約送信の時刻になったメッセージ（1分ごとの自動処理から合言葉つきで呼ばれる）：ログインしていない立場で呼ぶ
     const viaCron = typeof body.secret === 'string';
     const headers: Record<string, string> = viaCron
@@ -166,3 +168,28 @@ Deno.serve(async (req: Request) => {
     return json({ error: String(e) }, 500);
   }
 });
+
+// ---------- 保存期間が過ぎたファイルの片付け ----------
+async function cleanup(secret: string) {
+  const anon = { 'Content-Type': 'application/json', apikey: defaultKey() };
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/expired_files`, { method: 'POST', headers: anon, body: JSON.stringify({ p: { secret } }) });
+  if (!r.ok) { const t = await r.text(); console.log('片付けの対象を取れませんでした', r.status, t.slice(0, 200)); return { error: t }; }
+  const list = await r.json() as Record<string, string[]>;
+  // ファイルの削除には管理者用の鍵が要る（Edge Functions には最初から用意されている）
+  const admin = clean(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '');
+  if (!admin) { console.log('【設定の問題】SUPABASE_SERVICE_ROLE_KEY がないため、ファイルを消せません'); return { error: 'no service key' }; }
+  const out: Record<string, number> = {};
+  for (const bucket of ['media', 'stories']) {
+    const names = list[bucket] || [];
+    out[bucket] = 0;
+    for (let i = 0; i < names.length; i += 100) {
+      const part = names.slice(i, i + 100);
+      const d = await fetch(`${SUPABASE_URL}/storage/v1/object/${bucket}`, {
+        method: 'DELETE', headers: { 'Content-Type': 'application/json', apikey: admin, Authorization: `Bearer ${admin}` }, body: JSON.stringify({ prefixes: part })
+      });
+      if (d.ok) out[bucket] += part.length; else console.log(`${bucket} の削除に失敗`, d.status, (await d.text()).slice(0, 200));
+    }
+  }
+  console.log(`片付けの結果：写真・動画・ファイル ${out.media}件／ストーリー ${out.stories}件を削除`);
+  return { deleted: out };
+}
