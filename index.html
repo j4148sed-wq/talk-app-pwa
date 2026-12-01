@@ -425,6 +425,19 @@ a.btnlink{flex:1 1 120px;display:grid;place-items:center;min-height:44px;border-
 .bub.callbub small:empty{display:none}
 .phead{display:flex;align-items:center;margin:-4px -6px 0}
 .blocknote{display:inline-block;margin:6px auto 0;padding:2px 10px;border-radius:999px;background:light-dark(#fde8e8,#3a1c1c);color:var(--red);font-size:12px;font-weight:700}
+.bcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0;max-height:52vh;overflow-y:auto;overscroll-behavior:contain}
+.bcard{position:relative;border-radius:16px;padding:14px 12px 10px;min-height:120px;display:flex;flex-direction:column;gap:6px;color:#3a2e2e;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.bcard .be{font-size:30px;line-height:1}
+.bcard p{margin:0;font-size:14px;white-space:pre-wrap;word-break:break-word;flex:1}
+.bcard small{font-size:12px;opacity:.8;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.bcard .bpriv{background:rgba(0,0,0,.12);border-radius:8px;padding:0 6px}
+.bcard .bdel{position:absolute;top:6px;right:6px;border:0;background:rgba(255,255,255,.6);border-radius:50%;width:26px;height:26px;cursor:pointer;color:#3a2e2e;font-size:14px}
+.bc-pink{background:linear-gradient(160deg,#ffe3ec,#ffc4d6)}.bc-sky{background:linear-gradient(160deg,#e2f1ff,#bfdfff)}.bc-mint{background:linear-gradient(160deg,#e0f7ec,#b9ecd3)}
+.bc-lemon{background:linear-gradient(160deg,#fff8d9,#ffe99a)}.bc-lav{background:linear-gradient(160deg,#efe6ff,#d8c6ff)}
+.bcpick{display:flex;gap:8px;flex-wrap:wrap}.bcpick label{cursor:pointer}.bcpick input{position:absolute;opacity:0;pointer-events:none}
+.bcpick span{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:40px;border-radius:12px;border:2px solid transparent;font-size:22px}
+.bcpick input:checked+span{border-color:var(--accent)}.bcpick input:focus-visible+span{outline:2px solid var(--accent)}
+.bcprev{margin:6px 0 10px;min-height:96px}
 .pacts{display:flex;justify-content:center;gap:12px;margin:14px 0 6px;flex-wrap:wrap}
 .pacts button{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:72px;padding:10px 8px;border-radius:14px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
 .pacts button svg{width:24px;height:24px;color:var(--accent)}
@@ -590,7 +603,8 @@ const ICON = {
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/>',
   video: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/>',
-  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13"/><path d="M12 8C10 4 6.5 4.5 7.5 7c.5 1 2.5 1 4.5 1zM12 8c2-4 5.5-3.5 4.5-1-.5 1-2.5 1-4.5 1z"/>'
 };
 const ic = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
@@ -603,7 +617,7 @@ const uMsg = (room, sender, text, ts, readBy = [], o = {}) => Object.assign({ id
 const jpDate = t => { const d = new Date(t); return (d.getMonth() + 1) + '月' + d.getDate() + '日'; };
 function emptyState() {
   return { seq: 0, rooms: [], msgs: [], typing: {}, per: {}, users: {}, friends: {}, dismissed: {}, notices: {}, reqTs: {}, seenBday: {}, samples: false,
-    blocks: {}, reacts: {}, votes: {}, reports: [], recovery: {} };
+    blocks: {}, reacts: {}, votes: {}, reports: [], recovery: {}, bcards: [] };
 }
 // ブロック・リアクション・投票・通知オフ（古い保存データにも足りない入れ物を足す）
 const blocksOf = u => ((S.blocks || (S.blocks = {}))[u] || (S.blocks[u] = []));
@@ -1756,9 +1770,126 @@ function openProfile(i, who) {
       <button type="button" data-dm="${who}">${ic('chat')}<span>トーク</span></button>
       <button type="button" data-pcall="${who}"${bl ? ' disabled' : ''}>${ic('phone')}<span>通話</span></button>
       ${storiesOf(u, who).length && !bl ? `<button type="button" data-stopen="${who}">${ic('image')}<span>ストーリー</span></button>` : ''}
+      ${visibleBday(who) && !bl ? `<button type="button" data-bcview="${who}">${ic('gift')}<span>バースデー<br>カード</span></button>` : ''}
       ${fr || bl ? '' : `<button type="button" data-addfr="${who}">${ic('plus')}<span>友だち追加</span></button>`}
     </div>${closeBtn}`);
 }
+/* ---- バースデーカード ----
+   誕生日の前日と当日に、友だちが1人1枚書ける（書き直しもできる）。
+   公開（標準）：誕生日の人の友だちも見られる／非公開：誕生日の人と書いた本人だけ（端末で暗号化）。
+   誕生日の人は、当日から読める。 */
+const BC_THEMES = [['pink', 'ピンク'], ['sky', 'そら'], ['mint', 'ミント'], ['lemon', 'レモン'], ['lav', 'ラベンダー']];
+const BC_EMOJI = ['🎂', '🎉', '🎁', '🌸', '⭐', '💐', '🥂', '🎈'];
+const BC_MAX = 300;
+const bcardsAll = () => (S.bcards || (S.bcards = []));
+// 今カードを書ける誕生日の年（前日〜当日）。書けないときは null
+function cardYear(x) { const n = daysToBday(x); if (!visibleBday(x) || (n !== 0 && n !== 1)) return null; return new Date(startOfToday() + n * DAY + HOUR * 12).getFullYear(); }
+const canWriteCard = (u, x) => x !== u && isFriend(u, x) && !isBlocked(u, x) && cardYear(x) !== null;
+function bdayOfYear(x, y) { const b = bdayParts(x); if (!b) return null; const d = new Date(y, b.m - 1, b.d); if (d.getMonth() !== b.m - 1) return new Date(y, 1, 28).getTime(); return d.getTime(); }
+// 試用モード：サーバーと同じ見え方のルール
+function localCards(u, owner) {
+  if (isBlocked(u, owner) || isBlocked(owner, u)) return [];
+  return bcardsAll().filter(c => c.owner === owner && (c.writer === u
+    || (owner === u && startOfToday() >= (bdayOfYear(owner, c.year) ?? 0))
+    || (c.public && isFriend(owner, u)))).map(c => Object.assign({}, c, { writer_name: uname(c.writer) }));
+}
+const cardAd = (owner, writer, year) => enc8.encode('bcard|' + owner + '|' + writer + '|' + year);
+// 非公開カード：カード専用の鍵で暗号化し、誕生日の人と自分の公開鍵で鍵を包む
+async function sealCard(u, owner, year, content) {
+  const k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+  return { enc: await seal(k, JSON.stringify(content), cardAd(owner, u, year)), keys: { [owner]: await wrapFor(k, usr(owner).pub), [u]: await wrapFor(k, usr(u).pub) } };
+}
+async function openCardBody(u, c) {
+  if (c.public || !c.body.enc) return c.body;
+  try { const k = await unwrapRoom(c.body.keys[u], SESS[u].priv); return JSON.parse(await openBox(k, c.body.enc, cardAd(c.owner, c.writer, c.year))); }
+  catch (e) { return { text: '（このカードは読めませんでした）', theme: 'lav', emoji: '🔒' }; }
+}
+async function fetchCards(u, owner) {
+  let list;
+  if (SERVER) { const r = await rpc('list_bday_cards', { owner }); list = r.cards || []; }
+  else list = localCards(u, owner);
+  for (const c of list) c.view = SERVER || !c.public ? await openCardBody(u, c) : c.body;
+  return list;
+}
+const cardHtml = (c, mine) => { const v = c.view || {}, th = BC_THEMES.some(t => t[0] === v.theme) ? v.theme : 'pink';
+  return `<div class="bcard bc-${th}"><span class="be">${esc(BC_EMOJI.includes(v.emoji) ? v.emoji : '🎂')}</span><p>${esc(v.text || '')}</p>
+    <small><b>${esc(c.writer_name || uname(c.writer))}</b>より${c.public ? '' : '<span class="bpriv">🔒 非公開</span>'}</small>
+    ${mine ? `<button type="button" class="bdel" data-bcdel="${esc(c.id)}" data-owner="${esc(c.owner)}" aria-label="このカードを削除">×</button>` : ''}</div>`; };
+async function openCards(i, owner) {
+  const u = P[i].user, nm = esc(uname(owner)), self = owner === u;
+  showSheet(i, `<h3>${self ? 'あなた' : nm + 'さん'}へのバースデーカード</h3><p class="empty">読み込み中…</p>${closeBtn}`);
+  let list;
+  try { list = await fetchCards(u, owner); } catch (e) { toast(i, errText(e)); list = []; }
+  if (P[i].user !== u) return;
+  const nDays = daysToBday(owner), yr = new Date().getFullYear();
+  const groups = {}; list.forEach(c => (groups[c.year] = groups[c.year] || []).push(c));
+  const years = Object.keys(groups).sort((a, b) => b - a);
+  const mineCard = list.find(c => c.writer === u && c.year === cardYear(owner));
+  let note = '';
+  if (self && nDays === 1) note = '<p class="hint">明日が誕生日です。カードは誕生日の当日から読めます。</p>';
+  else if (!self && cardYear(owner) !== null && !canWriteCard(u, owner)) note = '<p class="hint">カードを書けるのは、友だちに追加している人だけです。</p>';
+  showSheet(i, `<h3>${self ? 'あなた' : nm + 'さん'}へのバースデーカード</h3>${note}
+    ${years.length ? years.map(y => `<h4>${+y === yr || years.length === 1 ? '' : y + '年 '}${list.length && groups[y].length ? groups[y].length + '枚' : ''}</h4><div class="bcgrid">${groups[y].map(c => cardHtml(c, c.writer === u || self)).join('')}</div>`).join('')
+      : `<p class="empty">${self ? 'まだカードは届いていません。' : 'まだ見られるカードはありません。'}</p>`}
+    <div class="btnrow">${!self && canWriteCard(u, owner) ? `<button type="button" class="primary" data-bcwrite="${owner}">${mineCard ? '自分のカードを書き直す' : 'カードを書く'}</button>` : ''}
+      ${self ? '' : `<button type="button" data-prof="${owner}">戻る</button>`}<button type="button" data-do="close">閉じる</button></div>`);
+}
+async function openCardEditor(i, owner) {
+  const u = P[i].user, nm = esc(uname(owner));
+  if (!canWriteCard(u, owner)) return toast(i, isFriend(u, owner) ? 'バースデーカードは、誕生日の前日と当日に書けます' : '友だちに追加すると書けます');
+  let cur = null;
+  try { cur = (await fetchCards(u, owner)).find(c => c.writer === u && c.year === cardYear(owner)) || null; } catch (e) { /* 新しく書く */ }
+  if (P[i].user !== u) return;
+  const v = (cur && cur.view) || { text: '', theme: 'pink', emoji: '🎂' }, pub = cur ? cur.public : true;
+  showSheet(i, `<form class="bcform" data-owner="${owner}"><h3>${nm}さんへのバースデーカード</h3>
+    <div class="bcprev" id="bcprev${i}"></div>
+    <label class="fld">メッセージ（${BC_MAX}文字まで）<textarea name="text" maxlength="${BC_MAX}" rows="4" required placeholder="お誕生日おめでとう！">${esc(v.text || '')}</textarea></label>
+    <div class="fld">カードの色<div class="bcpick">${BC_THEMES.map(([k, l]) => `<label><input type="radio" name="theme" value="${k}"${k === v.theme ? ' checked' : ''} aria-label="${l}"><span class="bc-${k}"></span></label>`).join('')}</div></div>
+    <div class="fld">スタンプ<div class="bcpick">${BC_EMOJI.map(e => `<label><input type="radio" name="emoji" value="${e}"${e === v.emoji ? ' checked' : ''}><span>${e}</span></label>`).join('')}</div></div>
+    <div class="fld">公開範囲<div class="seg">
+      <label><input type="radio" name="vis" value="pub"${pub ? ' checked' : ''}><span>公開</span></label>
+      <label><input type="radio" name="vis" value="priv"${pub ? '' : ' checked'}><span>非公開</span></label></div>
+      <small class="hint" id="bcvis${i}"></small></div>
+    <p class="err" id="bcerr${i}"></p>
+    <div class="btnrow">${cur ? `<button type="button" class="danger" data-bcdel="${esc(cur.id)}" data-owner="${owner}">削除</button>` : ''}<button type="button" data-do="close">キャンセル</button><button type="submit" class="primary">${cur ? '書き直す' : '送る'}</button></div></form>`);
+  previewCard(i);
+}
+function previewCard(i) {
+  const f = $('card' + i).querySelector('.bcform'); if (!f) return;
+  const u = P[i].user, owner = f.dataset.owner, pub = f.elements.vis.value !== 'priv';
+  $('bcprev' + i).innerHTML = cardHtml({ owner, writer: u, public: pub, view: { text: f.elements.text.value || 'お誕生日おめでとう！', theme: f.elements.theme.value, emoji: f.elements.emoji.value } }, false);
+  $('bcvis' + i).textContent = pub ? `${uname(owner)}さんと、${uname(owner)}さんの友だちが見られます。` : `${uname(owner)}さん本人とあなただけが見られます（暗号化して送ります）。`;
+}
+async function saveCard(i, f) {
+  const u = P[i].user, owner = f.dataset.owner, year = cardYear(owner), pub = f.elements.vis.value !== 'priv';
+  const content = { text: f.elements.text.value.trim(), theme: f.elements.theme.value, emoji: f.elements.emoji.value };
+  const err = $('bcerr' + i);
+  if (!content.text) { err.textContent = 'メッセージを書いてください'; return; }
+  if (content.text.length > BC_MAX) { err.textContent = `メッセージは${BC_MAX}文字までです`; return; }
+  if (year === null) { err.textContent = 'バースデーカードは、誕生日の前日と当日に書けます'; return; }
+  const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+  try {
+    const body = pub ? content : await sealCard(u, owner, year, content);
+    if (SERVER) await rpc('save_bday_card', { owner, public: pub, body });
+    else {
+      const list = bcardsAll(), old = list.find(c => c.owner === owner && c.writer === u && c.year === year), now = Date.now();
+      // 試用モードは端末の中だけなので、非公開でも中身はそのまま（見え方のルールはサーバーと同じ）
+      if (old) Object.assign(old, { public: pub, body: content, updated: now });
+      else list.push({ id: 'bc' + now.toString(36) + Math.random().toString(36).slice(2, 6), owner, writer: u, year, public: pub, body: content, created: now, updated: now });
+      saveSoon();
+    }
+    toast(i, `${uname(owner)}さんにカードを送りました`); openCards(i, owner);
+  } catch (e) { err.textContent = errText(e); btn.disabled = false; }
+}
+async function deleteCard(i, id, owner) {
+  const u = P[i].user;
+  try {
+    if (SERVER) await rpc('delete_bday_card', { id });
+    else { S.bcards = bcardsAll().filter(c => !(c.id === id && (c.writer === u || c.owner === u))); saveSoon(); }
+    toast(i, 'カードを削除しました'); openCards(i, owner);
+  } catch (e) { toast(i, errText(e)); }
+}
+
 // プロフィール右上の設定：ブロック・通報
 function openProfMenu(i, who) {
   const u = P[i].user, bl = isBlocked(u, who), nm = esc(uname(who));
@@ -2120,8 +2251,10 @@ function noticesFor(u) {
   const today = startOfToday(), key = x => x + ':' + dayKey(today);
   const reqs = requestsFor(u).map(x => ({ id: 'req-' + x, type: 'request', who: x, ts: S.reqTs[x + '>' + u] || today, read: false }));
   const bdays = IDS.filter(x => x !== u && isFriend(u, x) && bdayToday(x)).map(x => ({ id: 'bd-' + x, type: 'bday', who: x, ts: today, read: S.seenBday[u].has(key(x)) }));
+  // 誕生日の前日：カードを書けるようになったお知らせ
+  const soon = IDS.filter(x => x !== u && isFriend(u, x) && !isBlocked(u, x) && visibleBday(x) && daysToBday(x) === 1).map(x => ({ id: 'bs-' + x, type: 'bdaysoon', who: x, ts: today, read: S.seenBday[u].has('soon:' + key(x)) }));
   const own = S.per[u] && bdayParts(u) && daysToBday(u) === 0 ? [{ id: 'bd-me', type: 'mybday', who: u, ts: today, read: S.seenBday[u].has(key(u)) }] : [];
-  return [...reqs, ...bdays, ...own, ...S.notices[u]].sort((a, b) => b.ts - a.ts);
+  return [...reqs, ...bdays, ...soon, ...own, ...S.notices[u]].sort((a, b) => b.ts - a.ts);
 }
 // 申請は「追加」「削除」を押すまで消えないので、未読でなくても数に含める
 const noticeBadge = u => noticesFor(u).filter(n => n.type === 'request' || !n.read).length;
@@ -2133,15 +2266,17 @@ function renderNotice(i) {
     const nm = esc(uname(n.who));
     let text = '', act = '';
     if (n.type === 'request') { text = `<b>${nm}</b>から友だち申請がされました`; act = `<div class="nact"><button type="button" class="mini primary" data-addfr="${n.who}">追加</button><button type="button" class="mini" data-rmreq="${n.who}">削除</button></div>`; }
-    else if (n.type === 'bday') { text = `今日は<b>${nm}</b>さんの誕生日です`; act = `<div class="nact"><button type="button" class="mini primary" data-dm="${n.who}">お祝いする</button></div>`; }
-    else if (n.type === 'mybday') text = '今日はあなたの誕生日です。おめでとうございます！';
+    else if (n.type === 'bday') { text = `今日は<b>${nm}</b>さんの誕生日です`; act = `<div class="nact"><button type="button" class="mini primary" data-bcwrite="${n.who}">カードを書く</button><button type="button" class="mini" data-dm="${n.who}">トーク</button></div>`; }
+    else if (n.type === 'bdaysoon') { text = `明日は<b>${nm}</b>さんの誕生日です。バースデーカードを書いてみませんか？`; act = `<div class="nact"><button type="button" class="mini primary" data-bcwrite="${n.who}">カードを書く</button></div>`; }
+    else if (n.type === 'mybday') { text = '今日はあなたの誕生日です。おめでとうございます！友だちからのバースデーカードが届いています。'; act = `<div class="nact"><button type="button" class="mini primary" data-bcview="${u}">バースデーカードを見る</button></div>`; }
     else if (n.type === 'friend') { text = `<b>${nm}</b>と友だちになりました`; act = `<div class="nact"><button type="button" class="mini" data-dm="${n.who}">トーク</button></div>`; }
-    const icon = n.type === 'bday' || n.type === 'mybday' ? `<span class="nic">${CAKE}</span>` : avHtml(n.who, 'av', true);
+    const icon = n.type === 'bday' || n.type === 'mybday' || n.type === 'bdaysoon' ? `<span class="nic">${CAKE}</span>` : avHtml(n.who, 'av', true);
     return `<div class="nrow${n.read && n.type !== 'request' ? '' : ' new'}">${icon}<div class="nt"><p>${text}</p><small>${whenLabel(n.ts)}${n.type === 'request' ? '・追加か削除を選ぶまで残ります' : ''}</small>${act}</div></div>`;
   }).join('') || '<p class="empty">お知らせはありません。</p>';
   // 表示したものは既読にする（申請は対応するまで残る）
   list.forEach(n => {
     if (n.type === 'bday' || n.type === 'mybday') S.seenBday[u].add(n.who + ':' + dayKey(startOfToday()));
+    else if (n.type === 'bdaysoon') S.seenBday[u].add('soon:' + n.who + ':' + dayKey(startOfToday()));
     else if (n.type === 'friend') { const s = S.notices[u].find(x => x.id === n.id); if (s) s.read = true; S.per[u].seenN.add(n.id); }
   });
 }
@@ -2721,6 +2856,7 @@ phones.addEventListener('input', e => {
   if (t.form && t.form.classList.contains('rgform') && (t.name === 'n1' || t.name === 'handle')) updateMeter(i, t.form.elements.n1.value, 'rgm', t.form.elements.handle.value.trim());
   if (t.id === 'in' + i) { updateSend(i); setTyping(P[i].user, t.value.trim() && !P[i].editing ? P[i].room : null); }
   if (t.form && t.form.classList.contains('pform') && t.name === 'name') previewProfile(i);
+  if (t.form && t.form.classList.contains('bcform')) previewCard(i);
   if (t.form && t.form.classList.contains('pwform') && t.name === 'n1') updateMeter(i, t.value);
 });
 phones.addEventListener('focusout', e => { const ph = e.target.closest('.phone'); if (ph && e.target.id === 'in' + ph.dataset.i) setTyping(P[+ph.dataset.i].user, null); });
@@ -2770,6 +2906,7 @@ phones.addEventListener('submit', async e => {
   if (f.classList.contains('rcform')) return doRecover(i, f);
   if (f.classList.contains('recsetform')) return submitRecoverySetup(i, f);
   if (f.classList.contains('repform')) return sendReport(i, f);
+  if (f.classList.contains('bcform')) return saveCard(i, f);
   if (f.classList.contains('pollform')) return submitPoll(i, f);
   if (f.classList.contains('schedform')) return submitSchedule(i, f);
   if (f.classList.contains('tform')) return do2fa(i, f);
@@ -2983,6 +3120,7 @@ function openMeMenu(i) {
       <button type="button" class="primary" data-stpost="1">${ic('camera')}<span>ストーリーを投稿</span></button>
       ${n ? `<button type="button" data-stopen="${u}">${ic('image')}<span>自分のストーリーを見る（${n}件）</span></button>` : ''}
       <button type="button" data-do="myprof">${ic('edit')}<span>プロフィールを編集</span></button>
+      ${bdayParts(u) ? `<button type="button" data-bcview="${u}">${ic('gift')}<span>バースデーカード</span></button>` : ''}
     </div>${closeBtn}`);
 }
 
@@ -4060,6 +4198,7 @@ function legalHtml(kind) {
     <li><b>プロフィール</b>：ひとこと、アイコン画像、色、誕生日（公開の設定に従って友だちに表示）</li>
     <li><b>つながり</b>：友だち、トーク・グループ・掲示板のメンバー、ブロックの設定</li>
     <li><b>やりとりに付随する情報</b>：送った人・送った日時・既読の時刻、メッセージの種類（通話の記録など）、ファイルの大きさ、リアクションの絵文字、メンションされた人、予約送信の時刻、アンケートに回答したかどうか、ストーリーを見た人</li>
+    <li><b>バースデーカード</b>：「公開」のカードは、誕生日の人とその友だちが読めるように暗号化せずに保存します（運営者も読める状態です）。「非公開」のカードは暗号化され、誕生日の人と書いた人だけが読めます。</li>
     <li><b>通知のための情報</b>：端末の通知の宛先、トークごとの通知オフの設定、いま開いているトーク（そのトークの通知を止めるため。40秒で消えます）</li>
     <li><b>通報</b>：通報した人・された人・理由・内容、通報した人が自分で添えたメッセージ</li>
     <li><b>技術的な記録</b>：サーバーの提供会社が、アクセスの記録（IPアドレス、日時など）を保存することがあります</li></ul>
@@ -4133,6 +4272,9 @@ phones.addEventListener('click', e => {
   else if (d.stpost) openStoryPick(i);
   else if (d.stopen) openStoryViewer(i, d.stopen);
   else if (d.profmenu) openProfMenu(i, d.profmenu);
+  else if (d.bcview) openCards(i, d.bcview);
+  else if (d.bcwrite) openCardEditor(i, d.bcwrite);
+  else if (d.bcdel) deleteCard(i, d.bcdel, d.owner);
   else if (d.blockask) openBlockAsk(i, d.blockask);
   else if (d.block) setBlock(i, d.block, true);
   else if (d.unblock) setBlock(i, d.unblock, false);

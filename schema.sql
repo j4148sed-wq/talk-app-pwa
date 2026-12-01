@@ -174,6 +174,22 @@ create table if not exists public.recovery (
 );
 alter table public.recovery enable row level security;
 
+-- バースデーカード（誕生日の前日と当日に、友だちが1人1枚書ける。誕生日の人は当日から読める）
+--   公開：誕生日の人の友だちも見られる（プロフィールと同じく暗号化しない）
+--   非公開：誕生日の人と書いた人だけが読める（端末で暗号化し、2人の公開鍵で鍵を包む）
+create table if not exists public.bday_cards (
+  id         uuid primary key default gen_random_uuid(),
+  owner      uuid not null references auth.users on delete cascade,   -- 誕生日の人
+  writer     uuid not null references auth.users on delete cascade,   -- 書いた人
+  year       int not null,
+  public     boolean not null default true,
+  body       jsonb not null check (char_length(body::text) <= 8000),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (owner, writer, year)
+);
+alter table public.bday_cards enable row level security;
+
 -- アプリの内部設定（予約送信の通知に使う。誰も直接は読めない）
 create table if not exists public.app_config (key text primary key, value text not null);
 alter table public.app_config enable row level security;
@@ -856,6 +872,70 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- ---------- バースデーカード ----------
+-- 公開している誕生日の月日（'YYYY-MM-DD' か '--MM-DD'）から、その年の誕生日の日付を出す（2/29 はうるう年以外 2/28）
+create or replace function public.bday_date(o uuid, y int) returns date
+language plpgsql stable security definer set search_path = '' as $$
+declare b text; m int; d int;
+begin
+  select bday_public into b from public.profiles where id = o;
+  if coalesce(b, '') = '' then return null; end if;
+  m := split_part(right(b, 5), '-', 1)::int; d := split_part(right(b, 5), '-', 2)::int;
+  begin return make_date(y, m, d); exception when others then return make_date(y, 2, 28); end;
+end $$;
+-- 今カードを書ける誕生日の年（前日〜当日。日本時間）。書けない時期は null
+create or replace function public.bday_card_year(o uuid) returns int
+language plpgsql stable security definer set search_path = '' as $$
+declare today date := (now() at time zone 'Asia/Tokyo')::date; y int; bd date;
+begin
+  foreach y in array array[extract(year from today)::int, extract(year from today)::int + 1] loop
+    bd := public.bday_date(o, y);
+    if bd is not null and today between bd - 1 and bd then return y; end if;
+  end loop;
+  return null;
+end $$;
+
+create or replace function public.save_bday_card(p jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); o uuid := (p ->> 'owner')::uuid; y int; pub boolean := coalesce((p ->> 'public')::boolean, true); b jsonb := p -> 'body'; cid uuid;
+begin
+  if o is null or o = me then raise exception '自分にはカードを書けません'; end if;
+  if not exists (select 1 from public.friends where owner = me and friend = o) then raise exception '友だちにだけカードを書けます'; end if;
+  if exists (select 1 from public.blocks where (owner = o and target = me) or (owner = me and target = o)) then raise exception 'カードを書けません'; end if;
+  y := public.bday_card_year(o);
+  if y is null then raise exception 'バースデーカードは、誕生日の前日と当日に書けます'; end if;
+  if jsonb_typeof(b) <> 'object' then raise exception 'カードの内容が正しくありません'; end if;
+  if pub and char_length(coalesce(b ->> 'text', '')) not between 1 and 300 then raise exception 'メッセージは1〜300文字で書いてください'; end if;
+  if not pub and (coalesce(jsonb_typeof(b -> 'enc'), '') <> 'object' or not coalesce((b -> 'keys') ? o::text, false) or b ? 'text') then raise exception 'カードの暗号化に失敗しました'; end if;
+  insert into public.bday_cards (owner, writer, year, public, body) values (o, me, y, pub, b)
+    on conflict (owner, writer, year) do update set public = excluded.public, body = excluded.body, updated_at = now()
+    returning id into cid;
+  return jsonb_build_object('id', cid, 'year', y);
+end $$;
+
+-- 書いた人・誕生日の人は消せる
+create or replace function public.delete_bday_card(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.bday_cards where id = (p ->> 'id')::uuid and (writer = public.me() or owner = public.me());
+end $$;
+
+-- 見られるカード：誕生日の人（誕生日の当日から）、書いた人、公開のカードは誕生日の人の友だち
+create or replace function public.list_bday_cards(p jsonb) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare me uuid := public.me(); o uuid := (p ->> 'owner')::uuid; today date := (now() at time zone 'Asia/Tokyo')::date;
+begin
+  if exists (select 1 from public.blocks where (owner = o and target = me) or (owner = me and target = o)) then return jsonb_build_object('cards', '[]'::jsonb, 'year', public.bday_card_year(o)); end if;
+  return jsonb_build_object('year', public.bday_card_year(o), 'cards', coalesce((select jsonb_agg(jsonb_build_object(
+      'id', c.id, 'owner', c.owner, 'writer', c.writer, 'writer_name', public.uname(c.writer), 'year', c.year, 'public', c.public, 'body', c.body,
+      'created', public.ms(c.created_at), 'updated', public.ms(c.updated_at)) order by c.year desc, c.created_at)
+    from public.bday_cards c
+    where c.owner = o and (
+      c.writer = me
+      or (c.owner = me and today >= coalesce(public.bday_date(o, c.year), today))
+      or (c.public and exists (select 1 from public.friends f where f.owner = o and f.friend = me)))), '[]'));
+end $$;
+
 -- ---------- 保存期間が過ぎたファイルの片付け ----------
 -- トークの写真・動画・ファイルは3日、ストーリーは24時間（＋余裕1時間）で消す。
 -- Storage のファイルは SQL からは消せないため、notify 関数が Storage の仕組みで消す（ここでは消す対象を返すだけ）
@@ -925,7 +1005,8 @@ begin
   foreach f in array array['register','set_private','save_profile','find_user','add_friend','remove_friend','bootstrap','create_room','open_dm','invite',
                            'leave_room','ban_member','unban_member','rotate_key','rename_room','set_role','send_message','edit_message','unsend_message','mark_read',
                            'save_push','delete_push','push_targets','push_gone','make_invite','use_invite','post_story','list_stories','view_story','delete_story','set_viewing',
-                           'block_user','report_user','set_mute','react','vote_poll','cancel_scheduled','set_recovery'] loop
+                           'block_user','report_user','set_mute','react','vote_poll','cancel_scheduled','set_recovery',
+                           'save_bday_card','delete_bday_card','list_bday_cards'] loop
     execute format('revoke all on function public.%I(jsonb) from public', f);
     if exists (select 1 from pg_roles where rolname = 'anon') then execute format('revoke all on function public.%I(jsonb) from anon', f); end if;
     if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('grant execute on function public.%I(jsonb) to authenticated', f); end if;
@@ -935,7 +1016,7 @@ end $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['sys(uuid,text)','drop_member(uuid,uuid)','push_payload(bigint)','dispatch_scheduled()','dispatch_cleanup()'] loop
+  foreach f in array array['sys(uuid,text)','drop_member(uuid,uuid)','push_payload(bigint)','dispatch_scheduled()','dispatch_cleanup()','bday_date(uuid,int)','bday_card_year(uuid)'] loop
     execute 'revoke all on function public.' || f || ' from public';
     if exists (select 1 from pg_roles where rolname = 'anon') then execute 'revoke all on function public.' || f || ' from anon'; end if;
     if exists (select 1 from pg_roles where rolname = 'authenticated') then execute 'revoke all on function public.' || f || ' from authenticated'; end if;
