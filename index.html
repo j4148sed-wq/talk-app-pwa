@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com 'sha256-v/oUR5aCMFWLIeZQwnlLs811WBPKhfG01BbIFLRIFc4=' 'sha256-vl2WBDm6YTkrtUApJ7LJfQ1u/kutjYuXl81BXPZz+lc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co blob: data:; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com 'sha256-C6krFK/VBTzRz8Xb+sgJTUIex+VakCgjD5uwLSrIqtE=' 'sha256-vl2WBDm6YTkrtUApJ7LJfQ1u/kutjYuXl81BXPZz+lc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co blob: data:; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>ゆるり</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -255,6 +255,19 @@ video.cam[hidden]{display:none}
 .lglogo svg{width:32px;height:32px}
 .lgwrap h2{text-align:center;font-size:24px;margin:0}
 .lgsub{text-align:center;font-size:13px;color:var(--sub);margin:6px 0 10px}
+.lgtabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:14px 0 16px;border-radius:16px;background:light-dark(#e6ece8,#22302a)}
+.lgtabs[hidden]{display:none}
+.lgtabs button{border:0;border-radius:12px;padding:8px 6px;background:none;color:var(--sub);font:inherit;font-size:11px;line-height:1.35;cursor:pointer;display:grid;gap:1px}
+.lgtabs button b{font-size:16px;color:var(--ink)}
+.lgtabs button[aria-selected=true]{background:var(--card,#fff);color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.lgtabs button[aria-selected=true] b{color:var(--accent)}
+.newcard{margin:22px 0 6px;padding:16px;border-radius:16px;border:2px solid var(--accent);background:light-dark(#f1fbf4,#16271d);text-align:center}
+.newcard b{font-size:16px}.newcard p{font-size:13px;color:var(--sub);margin:6px 0 12px}
+.newbtn{width:100%;min-height:48px;border-radius:12px;border:0;background:var(--accent);color:#fff;font:inherit;font-weight:700;font-size:16px;cursor:pointer}
+.rgsteps{list-style:none;display:flex;gap:6px;padding:0;margin:0 0 12px;font-size:11px;color:var(--sub)}
+.rgsteps li{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+.rgsteps b{width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:12px}
+.rgback{display:block;margin:12px auto 0}
 .pwrow{display:flex;gap:6px;align-items:center;margin-top:4px}
 .pwrow input{margin-top:0!important;flex:1}
 .lform[hidden],.tform[hidden],.rgform[hidden]{display:none}
@@ -1479,6 +1492,10 @@ function checkPending() {
   if (pendingInvite && !pendingBusy && !registeringNow && $('sheet0').hidden) { const t = pendingInvite; pendingInvite = null; pendingBusy = true; setTimeout(() => { pendingBusy = false; openInviteLink(0, t); }, 0); }
 }
 
+/* この端末で一度もログイン・登録していなければ、最初に「新規登録」を出す（サーバー版のとき） */
+const KNOWN_KEY = 'yururi-known' + NS_SUFFIX;
+const FIRST_VISIT = (() => { try { return !!SERVER && !localStorage.getItem(KNOWN_KEY); } catch (e) { return false; } })();
+const markKnown = () => { try { localStorage.setItem(KNOWN_KEY, '1'); } catch (e) { /* 覚えられなくても動く */ } };
 /* ---------- 画面の骨組み（入力欄は再描画しないのでフォーカスが保たれる） ---------- */
 const phones = $('phones');
 phones.innerHTML = [0, 1].map(i => `<section class="phone${i === 0 ? ' on' : ''}" id="ph${i}" data-i="${i}" aria-label="スマホ${i + 1}">
@@ -1488,16 +1505,21 @@ phones.innerHTML = [0, 1].map(i => `<section class="phone${i === 0 ? ' on' : ''}
       <div class="lgwrap">
         <div class="inst" id="inst${i}" hidden></div>
         <div class="lglogo">${ic('lock')}</div>
-        <h2>ログイン</h2>
+        <h2 id="lgtitle${i}">${FIRST_VISIT ? 'ゆるりをはじめる' : 'ログイン'}</h2>
         <p class="lgsub">メッセージは端末で暗号化され、トークのメンバーの端末でだけ読めます。</p>
+        <div class="lgtabs" role="tablist" id="lgtabs${i}">
+          <button type="button" role="tab" data-do="toreg" aria-selected="${FIRST_VISIT}">はじめての方<b>新規登録</b></button>
+          <button type="button" role="tab" data-do="tologin" aria-selected="${!FIRST_VISIT}">アカウントをお持ちの方<b>ログイン</b></button>
+        </div>
         <p class="lgsub mode">${SERVER ? 'アカウントはサーバーに保存され、どの端末からでもログインできます。' : 'サーバー未設定のため、この端末の中だけで動く試用モードです。データはこの端末のブラウザに保存されます。'}</p>
-        <form class="lform" data-i="${i}">
+        <form class="lform" data-i="${i}"${FIRST_VISIT ? ' hidden' : ''}>
           <label class="fld">ID<input type="text" name="uid" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
           <label class="fld">パスワード<span class="pwrow"><input type="password" name="pw" autocomplete="current-password" required><button type="button" class="mini" data-pwshow="1" aria-pressed="false">表示</button></span></label>
           <p class="err" id="lerr${i}" role="alert"></p>
           <div class="btnrow"><button type="submit" class="primary" id="lbtn${i}">ログイン</button></div>
-          <div class="btnrow"><button type="button" data-do="toreg">はじめての方は新規登録</button></div>
           <button type="button" class="linkbtn" data-do="torecover">パスワードを忘れた方（復元コードを使う）</button>
+          <div class="newcard"><b>はじめての方へ</b><p>アカウントを作ると、すぐに使えます。電話番号やメールアドレスは必要ありません。</p>
+            <button type="button" class="newbtn" data-goreg="1">新規登録する（1分ほど）</button></div>
           <p class="legallinks"><button type="button" class="linkbtn" data-legal="terms">利用規約</button>・<button type="button" class="linkbtn" data-legal="privacy">プライバシーポリシー</button></p>
         </form>
         <form class="rcform" data-i="${i}" hidden>
@@ -1511,8 +1533,8 @@ phones.innerHTML = [0, 1].map(i => `<section class="phone${i === 0 ? ' on' : ''}
           <p class="err" id="rcerr${i}" role="alert"></p>
           <div class="btnrow"><button type="button" data-do="tologin">戻る</button><button type="submit" class="primary">新しいパスワードにする</button></div>
         </form>
-        <form class="rgform" data-i="${i}" hidden>
-          <h3 style="text-align:center;margin:4px 0">新規登録</h3>
+        <form class="rgform" data-i="${i}"${FIRST_VISIT ? '' : ' hidden'}>
+          <ol class="rgsteps"><li><b>1</b>IDと名前を決める</li><li><b>2</b>パスワードを決める</li><li><b>3</b>復元コードを保管</li></ol>
           <label class="fld">ID（半角英小文字・数字・「_」「.」「-」の3〜20文字。友だち追加に使います）<input type="text" name="handle" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" required></label>
           <label class="fld">表示名（20文字まで）<input type="text" name="name" maxlength="20" required></label>
           <label class="fld">パスワード<input type="password" name="n1" autocomplete="new-password" required></label>
@@ -1521,7 +1543,8 @@ phones.innerHTML = [0, 1].map(i => `<section class="phone${i === 0 ? ' on' : ''}
           <p class="hint">パスワードを忘れたときは、登録のあとに表示される「復元コード」で元に戻せます。パスワードと復元コードの両方をなくすと、暗号化されたトークは誰にも（運営者にも）戻せません。</p>
           <p class="err" id="rgerr${i}" role="alert"></p>
           <p class="hint agree">「登録する」を押すと、<button type="button" class="linkbtn" data-legal="terms">利用規約</button>と<button type="button" class="linkbtn" data-legal="privacy">プライバシーポリシー</button>に同意したことになります。</p>
-          <div class="btnrow"><button type="button" data-do="tologin">戻る</button><button type="submit" class="primary" id="rgbtn${i}">登録する</button></div>
+          <div class="btnrow"><button type="submit" class="primary" id="rgbtn${i}">登録する</button></div>
+          <button type="button" class="linkbtn rgback" data-do="tologin">すでにアカウントをお持ちの方はこちら（ログイン）</button>
         </form>
         <form class="tform" data-i="${i}" hidden>
           <p class="lgsub">2段階認証：認証アプリに表示されている6桁の確認コードを入力してください。</p>
@@ -2650,12 +2673,17 @@ async function banMember(i, x) {
 }
 
 /* ---------- ログイン・ログアウト ---------- */
-function showStep(i, step) {
+function showStep(i, step, focus = true) {
   const box = $('login' + i), lf = box.querySelector('.lform'), tf = box.querySelector('.tform'), rf = box.querySelector('.rgform'), cf = box.querySelector('.rcform');
   lf.hidden = step !== 'login'; tf.hidden = step !== '2fa'; rf.hidden = step !== 'reg'; cf.hidden = step !== 'recover';
+  // 上の切り替え（新規登録／ログイン）は、その2つの画面のときだけ出す
+  const tabs = $('lgtabs' + i); tabs.hidden = step !== 'login' && step !== 'reg';
+  tabs.querySelectorAll('[role=tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.do === (step === 'reg' ? 'toreg' : 'tologin'))));
+  $('lgtitle' + i).textContent = step === 'reg' ? 'ゆるりをはじめる' : step === 'recover' ? 'パスワードの再設定' : step === '2fa' ? '2段階認証' : 'ログイン';
   if (step === 'recover') { $('rcerr' + i).textContent = ''; cf.elements.handle.value = lf.elements.uid.value; cf.elements.handle.focus(); }
   if (step === '2fa') { tf.reset(); $('terr' + i).textContent = ''; tf.elements.code.focus(); }
-  if (step === 'reg') { $('rgerr' + i).textContent = ''; rf.elements.handle.focus(); }
+  if (step === 'reg') { $('rgerr' + i).textContent = ''; if (focus) rf.elements.handle.focus(); }
+  if (step === 'login' && focus && !touchDevice()) lf.elements.uid.focus();
 }
 const showLoginStep = (i, two) => showStep(i, two ? '2fa' : 'login');
 async function doLogin(i, f) {
@@ -2737,6 +2765,7 @@ async function do2fa(i, f) {
   await finishLogin(i, pd.u, pd.wrapKey, pd.key);
 }
 async function finishLogin(i, u, wrapKey, key) {
+  markKnown();
   const pv = S.users[u].priv;
   const pk8 = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(pv.iv) }, wrapKey, unb64(pv.ct));
   const priv = await crypto.subtle.importKey('pkcs8', pk8, ECDH, false, ['deriveKey']); // 取り出し不可の鍵として読み込む
@@ -2799,7 +2828,7 @@ async function restoreDevice(i) {
       const { data: fl } = await sb.auth.mfa.listFactors();
       S.users[ME].totp = ((fl && fl.totp) || []).some(x => x.status === 'verified') ? 'on' : '';
       SESS[ME] = { priv: d.priv, roomKeys: new Map(), dec: new Map() };
-      P[i] = newPhone(ME); P[i].active = Date.now(); resetComposer(i); saveDevice(i);
+      P[i] = newPhone(ME); P[i].active = Date.now(); resetComposer(i); saveDevice(i); markKnown();
       startRealtime(); syncTypingChannels(); syncPush(); setTimeout(loadOutbox, 400);
       return true;
     } catch (e) {
@@ -4572,6 +4601,7 @@ phones.addEventListener('click', e => {
   else if (d.gomsg) { const [rid, id] = d.gomsg.split('|'); gotoMsg(i, rid, +id); }
   else if (d.mention) insertMention(i, d.mention);
   else if (d.legal) openLegal(i, d.legal);
+  else if (d.goreg) showStep(i, 'reg');
   else if (d.copyrec) copyText(d.copyrec).then(ok => toast(i, ok ? 'コピーしました。安全な場所に保管してください' : 'コピーできませんでした'));
   else if (d.openmedia) openMedia(i, +d.openmedia);
   else if (d.mkpoll) openPollForm(i, d.mkpoll);
