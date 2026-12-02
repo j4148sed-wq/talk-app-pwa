@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com 'sha256-v/oUR5aCMFWLIeZQwnlLs811WBPKhfG01BbIFLRIFc4=' 'sha256-vl2WBDm6YTkrtUApJ7LJfQ1u/kutjYuXl81BXPZz+lc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co blob: data:; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>ゆるり</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -90,6 +91,17 @@ button.pill{border:0;font-family:inherit}
 .m.mine .bub{background:var(--mine)}
 .m.theirs .bub{border-top-left-radius:4px}.m.mine .bub{border-top-right-radius:4px}
 .bub.pend{opacity:.6;outline:2px dashed rgba(0,0,0,.35);outline-offset:-2px}
+.waitq{color:#d9480f;font-weight:700}
+.sndrow{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px}.sndrow>span{width:4.5em;flex:none}
+.sndrow select{flex:1;min-width:0;font:inherit;padding:8px;border-radius:10px;border:1px solid var(--line,#ddd);background:var(--card,#fff);color:inherit}
+.sndrow .sndplay{flex:none;width:38px;height:38px;border-radius:50%;font-size:13px}
+.older{text-align:center;margin:6px 0}.older .pill{border:0;cursor:pointer;font:inherit;font-size:12px}
+.fwdprev{background:var(--chip,rgba(0,0,0,.05));border-radius:10px;padding:8px 10px;font-size:13px;margin:0 0 8px;white-space:pre-wrap;word-break:break-word}
+.fwdlist{max-height:min(46vh,360px);overflow:auto;margin:6px 0;display:grid;gap:2px}
+.fwdrow{display:flex;align-items:center;gap:10px;padding:6px 4px;border-radius:10px;cursor:pointer;font-size:14px}
+.fwdrow[hidden]{display:none}
+.fwdrow input{width:20px;height:20px;accent-color:#06c755;flex:none}
+.fwdrow small{color:var(--sub,#888);margin-left:4px}
 .bub.flash{box-shadow:0 0 0 4px #ffd54a}
 .quote{display:block;border:0;border-left:3px solid rgba(0,0,0,.3);background:rgba(255,255,255,.55);color:#22313f;text-align:left;font-size:12px;line-height:1.35;padding:4px 10px;border-radius:10px;margin-bottom:3px;max-width:100%;min-height:36px}
 .quote b{display:block;font-size:11px;color:#2a4a6b}
@@ -577,6 +589,7 @@ const ICON = {
   part: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><path d="M8 12h8"/>',
   edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   unsend: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  fwd: '<path d="M15 5l6 6-6 6"/><path d="M21 11H10a6 6 0 0 0-6 6v2"/>',
   del: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>',
   hist: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -1022,7 +1035,9 @@ async function rpc(name, p = {}) {
   if (error) throw new Error(error.message || '通信に失敗しました');
   return data;
 }
-const errText = e => { const m = String((e && e.message) || e || ''); return /fetch|network|Failed to/i.test(m) ? 'サーバーにつながりません。通信環境を確認してください' : m; };
+const NET_RE = /fetch|network|Failed to|Load failed|NetworkError|timed? ?out/i;
+const isNetErr = e => !navigator.onLine || NET_RE.test(String((e && e.message) || e || ''));
+const errText = e => { const m = String((e && e.message) || e || ''); return NET_RE.test(m) || !navigator.onLine ? 'サーバーにつながりません。通信環境を確認してください' : m; };
 function bdayFromPublic(b) {
   if (!b) return { bday: '', bdayShow: false, bdayYear: false };
   if (b.startsWith('--')) return { bday: '2000' + b.slice(1), bdayShow: true, bdayYear: false };
@@ -1055,20 +1070,73 @@ function applyBoot(d) {
   S.votes = {}; for (const x of d.votes || []) (S.votes[x.id] || (S.votes[x.id] = {}))[x.user] = x.enc;
   S.recovery = { [me]: !!d.recovery };
   ensureUser(me); S.per[me].mutes = Object.fromEntries(d.rooms.filter(r => r.muted).map(r => [r.id, r.muted === 'forever' ? 'forever' : +r.muted]));
-  const pending = S.msgs.filter(m => m.pending && !d.messages.some(x => x.id === m.id));
-  S.msgs = d.messages.map(m => {
-    const lr = lastRead[m.room] || {}, hist = m.history || [];
-    return { id: m.id, room: m.room, type: m.kind, sender: m.sender, text: m.text, ts: m.ts, ep: m.ep, enc: m.enc, history: hist, ver: 1 + hist.length,
-      edited: !!m.edited_at, editedAt: m.edited_at || 0, unsent: m.unsent, noReply: m.no_reply, replyTo: m.reply_to, pending: false, until: 0,
-      mentions: m.mentions || [], scheduled: !!m.scheduled,
-      readBy: new Set(Object.keys(lr).filter(x => x !== m.sender && lr[x] >= m.ts)) };
-  }).concat(pending);
+  LAST_READ = lastRead;
+  const bootIds = new Set(d.messages.map(x => x.id)), pending = S.msgs.filter(m => m.pending && !bootIds.has(m.id));
+  // 各トークは新しい分だけ届く。前にさかのぼって読み込んだ古い分は残しておく
+  const oldest = {}, count = {};
+  for (const x of d.messages) { oldest[x.room] = Math.min(oldest[x.room] ?? Infinity, x.ts); count[x.room] = (count[x.room] || 0) + 1; }
+  const keep = S.msgs.filter(m => !m.pending && !bootIds.has(m.id) && m.ts < (oldest[m.room] ?? -1) && lastRead[m.room]);
+  keep.forEach(m => { const lr = lastRead[m.room]; m.readBy = new Set(Object.keys(lr).filter(x => x !== m.sender && lr[x] >= m.ts)); });
+  PAGE = d.page || 0; BOOT_COUNT = count;
+  S.msgs = keep.concat(d.messages.map(rowToMsg), pending);
   refreshIds(); IDS.forEach(set); ensureUser(me);
   // 友だち成立のお知らせ（お互いに追加している相手。30日以内のもの）
   const per = S.per[me], since = Date.now() - 30 * DAY;
   S.notices[me] = IDS.filter(x => x !== me && S.friends[me].has(x) && S.friends[x].has(me))
     .map(x => ({ id: 'f-' + x, type: 'friend', who: x, ts: Math.max(S.reqTs[me + '>' + x] || 0, S.reqTs[x + '>' + me] || 0), read: per.seenN.has('f-' + x) }))
     .filter(n => n.ts > since);
+}
+// サーバーから届いたメッセージ1件を、アプリの形にする
+function rowToMsg(m) {
+  const lr = LAST_READ[m.room] || {}, hist = m.history || [];
+  return { id: m.id, room: m.room, type: m.kind, sender: m.sender, text: m.text, ts: m.ts, ep: m.ep, enc: m.enc, history: hist, ver: 1 + hist.length,
+    edited: !!m.edited_at, editedAt: m.edited_at || 0, unsent: m.unsent, noReply: m.no_reply, replyTo: m.reply_to, pending: false, until: 0,
+    mentions: m.mentions || [], scheduled: !!m.scheduled,
+    readBy: new Set(Object.keys(lr).filter(x => x !== m.sender && lr[x] >= m.ts)) };
+}
+/* ---------- 長いトーク：古いメッセージは、さかのぼったときに100件ずつ読み込む ---------- */
+let LAST_READ = {}, PAGE = 0, BOOT_COUNT = {};
+const OLDER_DONE = new Set(), OLDER_BUSY = new Set(), OLDER_N = 100;
+const hasMore = rid => SERVER && PAGE > 0 && !OLDER_DONE.has(rid) && (BOOT_COUNT[rid] || 0) >= PAGE;
+async function fetchOlder(rid) {
+  if (!hasMore(rid) || OLDER_BUSY.has(rid)) return 0;
+  const first = S.msgs.reduce((a, m) => m.room === rid && !m.pending ? Math.min(a, m.ts) : a, Infinity);
+  if (!isFinite(first)) return 0;
+  OLDER_BUSY.add(rid);
+  try {
+    const rows = await rpc('older_messages', { room: rid, before: first, limit: OLDER_N });
+    if (rows.length < OLDER_N) OLDER_DONE.add(rid);
+    const have = new Set(S.msgs.map(m => m.id)), add = rows.filter(x => !have.has(x.id)).map(rowToMsg);
+    S.msgs = add.concat(S.msgs);
+    return add.length;
+  } finally { OLDER_BUSY.delete(rid); }
+}
+async function loadOlder(i, rid) {
+  if (!hasMore(rid) || OLDER_BUSY.has(rid)) return;
+  const log = $('log' + i), fromBottom = () => log.scrollHeight - log.scrollTop;
+  let keep = fromBottom();
+  const hold = () => { if (P[i].room === rid) log.scrollTop = log.scrollHeight - keep; };
+  render(); hold(); // 「読み込み中」を出す
+  try { await fetchOlder(rid); await syncDecrypt(); }
+  catch (e) { toast(i, '古いメッセージを読み込めませんでした：' + errText(e)); }
+  render(); hold();
+}
+document.addEventListener('scroll', e => {
+  const lg = e.target; if (!lg.id || !lg.id.startsWith('log') || lg.scrollTop > 400) return;
+  const i = +lg.id.slice(3), rid = P[i] && P[i].room;
+  if (rid && hasMore(rid)) loadOlder(i, rid);
+}, true);
+// 新しく届いたメッセージがあれば通知音を鳴らす（自分の送ったもの・見ているトーク・通知オフのトークは鳴らさない）
+let KNOWN = null;
+function checkArrivals() {
+  const fresh = S.msgs.filter(m => !m.pending && m.type === 'user' && m.sender !== ME && !(KNOWN && KNOWN.has(m.id)));
+  const first = !KNOWN;
+  KNOWN = KNOWN || new Set(); fresh.forEach(m => KNOWN.add(m.id));
+  if (first) return; // ログインしたときに読み込んだ分は鳴らさない
+  const viewing = P.filter(p => p.user === ME && p.room && !document.hidden).map(p => p.room);
+  const ring = fresh.some(m => !m.unsent && Date.now() - m.ts < 120000 && m.ts <= Date.now() && !viewing.includes(m.room) && !m.call && !isCallText(tx(m, ME))
+    && !(S.per[ME].deleted || new Set()).has(m.id) && !muteState(ME, m.room));
+  if (ring) playNotif();
 }
 async function refreshNow() {
   if (!SERVER || !ME) return;
@@ -1078,6 +1146,7 @@ async function refreshNow() {
       do { refreshAgain = false; const d = await rpc('bootstrap'); if (!ME || d.me !== ME) return; applyBoot(d); } while (refreshAgain);
       syncTypingChannels();
       await syncDecrypt();
+      checkArrivals();
     } catch (e) {
       if (/ログインが必要|2段階認証が必要|JWT/i.test(e.message)) { const i = P.findIndex(q => q.user === ME); if (i >= 0) logout(i, 'ログインの有効期限が切れました。もう一度ログインしてください'); }
     } finally { refreshing = null; }
@@ -1125,13 +1194,21 @@ function sendTyping(rid, on) {
   try { const r = ch.send({ type: 'broadcast', event: 'typing', payload: { user: ME, on } }); if (r && r.catch) r.catch(() => {}); } catch (e) { /* 入力中の表示は失敗しても問題ない */ }
 }
 // 送信したメッセージを届ける
-async function deliver(m) {
+// 電波がないときは「送信待ち」としてこの端末にためておき、つながったら古い順に自動で送る（同じメッセージを2回送っても1件になる）
+async function deliver(m, fromQueue = false) {
   if (m.sending) return;
+  if (!SERVER) { m.pending = false; if (!m.scheduled) m.ts = Date.now(); stickRoom(m.room); return render(); }
+  // 先に送信待ちがあれば、順番が入れ替わらないよう後ろに並べる
+  if (!fromQueue && S.msgs.some(x => x !== m && x.offline && x.pending && x.sender === m.sender)) { queueOffline(m, false); flushOutbox(); return 'net'; }
   m.sending = true;
-  if (!SERVER) { m.pending = false; if (!m.scheduled) m.ts = Date.now(); m.sending = false; stickRoom(m.room); return render(); }
   const r = room(m.room), se = SESS[m.sender];
   const send = () => rpc('send_message', { id: m.id, room: m.room, ep: m.ep, enc: m.enc, no_reply: m.noReply, reply_to: m.replyTo, call: m.call || null, mentions: m.mentions || [], send_at: m.scheduled ? m.ts : null });
   try {
+    if (m.upload) { // 電波がなくて置けなかった写真・ファイルを、先に置く
+      const bytes = await dbGet('outfile:' + m.upload);
+      if (bytes) { try { await fileStore.put(m.upload, bytes); } catch (e) { if (!/exist|duplicate/i.test(e.message)) throw e; } }
+      dbDel('outfile:' + m.upload).catch(() => {}); m.upload = null;
+    }
     let ts;
     try { ts = await send(); }
     catch (e) {
@@ -1143,17 +1220,71 @@ async function deliver(m) {
       m.ep = curEp(r2); m.enc = await seal(key, text, aad(r2.id, m.id));
       ts = await send();
     }
-    m.pending = false; m.ts = ts; stickRoom(m.room); refreshSoon(); notifyPush(m.id);
+    const was = m.offline;
+    m.pending = false; m.offline = false; m.ts = ts; stickRoom(m.room); refreshSoon(); notifyPush(m.id);
+    if (was) saveOutbox();
+    P.forEach((q, k) => { if (q.sheet === m.id && $('card' + k).querySelector('[data-act=retryq]')) closeSheet(k); }); // 送信待ちの画面を開いたまま届いたら閉じる
+    return 'ok';
   } catch (e) {
-    S.msgs = S.msgs.filter(x => x !== m);
     const i = P.findIndex(q => q.user === m.sender);
-    if (i >= 0) {
-      toast(i, '送信できませんでした：' + errText(e));
-      const inp = $('in' + i);
-      if (!inp.value) { inp.value = ((se && se.dec.get(m.id)) || {}).text || ''; updateSend(i); }
+    if (isNetErr(e)) { // 電波がない：ためておいて、あとで送る
+      const first = !m.offline;
+      queueOffline(m, true);
+      if (first && i >= 0) toast(i, '電波が戻ったら自動で送ります');
+      return 'net';
     }
+    const was = m.offline;
+    S.msgs = S.msgs.filter(x => x !== m);
+    if (m.upload) { dbDel('outfile:' + m.upload).catch(() => {}); m.upload = null; }
+    if (was) saveOutbox();
+    if (i >= 0) {
+      toast(i, (was ? '送信待ちのメッセージを送れませんでした：' : '送信できませんでした：') + errText(e));
+      const inp = $('in' + i), t = ((se && se.dec.get(m.id)) || {}).text || '';
+      if (!inp.value && t && !isFileText(t) && !isPollText(t) && !isCallText(t)) { inp.value = t; updateSend(i); }
+    }
+    return 'err';
   } finally { m.sending = false; render(); }
 }
+// 送信待ちにする（失敗が続くほど、次に試すまでの間を少しずつ空ける）
+function queueOffline(m, failed) {
+  m.pending = true; m.offline = true;
+  m.tries = failed ? (m.tries || 0) + 1 : (m.tries || 0);
+  m.until = Date.now() + Math.min(60000, 3000 * 2 ** Math.min(5, m.tries));
+  saveOutbox(); render();
+}
+const outboxKey = () => 'outbox:' + ME;
+function saveOutbox() {
+  if (!SERVER || !ME) return;
+  const list = S.msgs.filter(m => m.offline && m.pending && m.sender === ME).map(m => ({ id: m.id, room: m.room, ep: m.ep, enc: m.enc, noReply: m.noReply, replyTo: m.replyTo,
+    mentions: m.mentions || [], call: m.call || null, scheduled: !!m.scheduled, ts: m.ts, upload: m.upload || null }));
+  dbSet(outboxKey(), list).catch(() => {});
+}
+// アプリを開き直したとき：前回送れなかったメッセージを戻して、送り直す
+async function loadOutbox() {
+  if (!SERVER || !ME) return;
+  let list; try { list = await dbGet(outboxKey()); } catch (e) { return; }
+  let added = 0;
+  for (const o of list || []) {
+    if (S.msgs.some(m => m.id === o.id) || !room(o.room)) continue;
+    const m = uMsg(o.room, ME, '', o.ts, [], { noReply: o.noReply, replyTo: o.replyTo, mentions: o.mentions, call: o.call, scheduled: o.scheduled, pending: true, until: 0, offline: true, upload: o.upload });
+    delete m._p; m.id = o.id; m.ep = o.ep; m.enc = o.enc; S.msgs.push(m); added++;
+  }
+  saveOutbox();
+  if (added) { await syncDecrypt(); render(); flushOutbox(); }
+}
+let flushing = false;
+async function flushOutbox(force = false) {
+  if (!SERVER || !ME || flushing) return;
+  flushing = true;
+  try {
+    const list = S.msgs.filter(x => x.offline && x.pending && x.sender === ME).sort((a, b) => a.ts - b.ts);
+    if (!list.length) return;
+    if (!force && Date.now() < Math.min(...list.map(x => x.until || 0))) return;
+    for (const m of list) { if (!S.msgs.includes(m)) continue; if (await deliver(m, true) === 'net') break; }
+  } finally { flushing = false; }
+}
+addEventListener('online', () => flushOutbox(true));
+setInterval(() => { if (navigator.onLine) flushOutbox(); }, 2000);
 
 
 /* ---------- 通知（アプリを閉じていても届く：Web Push）----------
@@ -1458,7 +1589,7 @@ function preview(m, u, r) {
   if (!m) return 'メッセージはまだありません';
   if (S.per[u].deleted.has(m.id)) return '削除しました';
   if (m.type === 'system') return m.text;
-  if (m.pending) return '送信中：' + tx(m, u);
+  if (m.pending) return (m.offline ? '送信待ち：' : '送信中：') + summaryText(tx(m, u), true);
   if (m.unsent) return unsentLabel(m, u, r);
   const who = r.type === 'dm' ? '' : (m.sender === u ? 'あなた' : uname(m.sender)) + '：';
   if (m.scheduled && m.ts > Date.now()) return '🕒 予約：' + summaryText(tx(m, u), true);
@@ -1497,7 +1628,7 @@ function renderList(i) {
 function quoteParts(u, id) {
   const o = msgOf(id);
   const who = !o ? '' : o.sender === u ? 'あなた' : uname(o.sender);
-  const text = !o ? 'メッセージが見つかりません' : S.per[u].deleted.has(o.id) ? '削除したメッセージ' : o.unsent ? '送信取り消しされたメッセージ' : summaryText(tx(o, u), o.sender === u);
+  const text = !o ? (SERVER ? '前のメッセージ' : 'メッセージが見つかりません') : S.per[u].deleted.has(o.id) ? '削除したメッセージ' : o.unsent ? '送信取り消しされたメッセージ' : summaryText(tx(o, u), o.sender === u);
   return { who, text, ok: !!o && !S.per[u].deleted.has(o.id) && !o.unsent };
 }
 function quoteHtml(u, id) {
@@ -1509,7 +1640,8 @@ const secLeft = m => Math.max(0, Math.ceil((m.until - Date.now()) / 1000));
 function renderLog(i, r) {
   const u = P[i].user, log = $('log' + i);
   const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
-  let prev = null, html = `<div class="e2e"><span class="pill">${ic('lock')} メッセージは端末間で暗号化されています</span></div>`;
+  let prev = null, html = hasMore(r.id) ? `<div class="older"><button type="button" class="pill" data-older="1"${OLDER_BUSY.has(r.id) ? ' disabled' : ''}>${OLDER_BUSY.has(r.id) ? '前のメッセージを読み込んでいます…' : 'さらに前のメッセージを読み込む'}</button></div>`
+    : `<div class="e2e"><span class="pill">${ic('lock')} メッセージは端末間で暗号化されています</span></div>`;
   for (const m of roomMsgs(r.id, u)) {
     const k = dayKey(m.ts);
     if (k !== prev) { html += `<div class="date"><span class="pill">${dayLabel(m.ts)}</span></div>`; prev = k; }
@@ -1518,7 +1650,7 @@ function renderLog(i, r) {
     if (m.unsent) { html += `<div class="ghost"><button type="button" class="pill" data-m="${m.id}">${esc(unsentLabel(m, u, r))}</button></div>`; continue; }
     if (tx(m, u).startsWith(CALL_MARK + 'ring') && hasCallResultAfter(r.id, m, u)) continue; // 結果（通話時間・不在着信など）が残っていれば、発信の記録は出さない
     const mine = m.sender === u, rl = readLabel(m, r);
-    const meta = m.scheduled && m.ts > Date.now() ? `🕒予約<br>${dayTime(m.ts)}` : m.pending ? '送信中…' : mine ? `${rl ? rl + '<br>' : ''}${hm(m.ts)}` : hm(m.ts);
+    const meta = m.scheduled && m.ts > Date.now() && !m.offline ? `🕒予約<br>${dayTime(m.ts)}` : m.offline ? '<span class="waitq">送信待ち</span>' : m.pending ? '送信中…' : mine ? `${rl ? rl + '<br>' : ''}${hm(m.ts)}` : hm(m.ts);
     const subs = [
       reactChips(m, u),
       m.noReply ? '<span class="tag">返信不要</span>' : '',
@@ -1684,7 +1816,14 @@ const closeBtn = `<div class="btnrow"><button type="button" data-do="close">閉�
 /* メッセージのメニュー：タイルを横に並べ、増えたら折り返す */
 function openMenu(i, id) {
   const p = P[i], u = p.user, m = msgOf(id);
-  if (!m || m.pending) return;
+  if (!m) return;
+  if (m.pending && m.offline) {
+    p.sheet = id;
+    return showSheet(i, `<div class="mhead"><p>${esc(summaryText(tx(m, u), true))}</p><button type="button" class="x" data-act="close" aria-label="閉じる">×</button></div>
+      <p class="notes">${navigator.onLine ? 'サーバーにつながらなかったため、送信待ちになっています。' : '電波がないため、送信待ちになっています。'}つながったら自動で送ります。</p>
+      <div class="btnrow"><button type="button" class="danger" data-act="dropq">送信をやめる</button><button type="button" class="primary" data-act="retryq">今すぐ送る</button></div>`);
+  }
+  if (m.pending) return;
   const r = room(m.room);
   p.sheet = id;
   const tile = (act, label, icon, o = {}) => `<button type="button" class="tile${o.danger ? ' danger' : ''}" data-act="${act}"${o.off ? ' disabled' : ''}>${ic(icon)}<span>${label}</span></button>`;
@@ -1700,6 +1839,7 @@ function openMenu(i, id) {
   } else {
     const post = canPost(r, u);
     T.push(tile('reply', 'リプライ', 'reply', { off: !post }), tile('copy', 'コピー', 'copy'), tile('part', '部分コピー', 'part'));
+    const fw = canForward(m, u); if (fw !== null) { T.push(tile('fwd', '転送', 'fwd', { off: !!fw })); if (fw) notes.push(fw); }
     if (!post) notes.push('この掲示板では発言できないため、リプライできません');
     if (m.sender === u) {
       const rest = EDIT_LIMIT - (Date.now() - m.ts);
@@ -1747,6 +1887,7 @@ function openSettings(i) {
     <label class="sw"><span>約束を自動でピン留めする<small>日時を含むメッセージを、トーク上部に予定として表示します。過ぎた予定は自動で消えます。</small></span><input type="checkbox" data-set="autoPin"${s.autoPin ? ' checked' : ''}></label>
     ${s.pinHidden.size ? `<div class="btnrow"><button type="button" data-do="restorepins">外したピンを戻す（${s.pinHidden.size}件）</button></div>` : ''}
     ${s.hidden.size ? `<h4>非表示のトーク</h4><ul class="hidelist">${[...s.hidden.keys()].map(rid => room(rid)).filter(Boolean).map(r => `<li>${roomAv(r, u, 'av sm')}<span>${esc(roomName(r, u))}</span><button type="button" class="mini" data-unhide="${esc(r.id)}">再表示</button></li>`).join('')}</ul>` : ''}
+    <h4>音</h4>${soundRows(u)}
     ${SERVER ? `<h4>通知</h4><div id="pushbox${i}"><p class="hint">確認しています…</p></div>` : ''}
     <h4>セキュリティ</h4>
     <p class="hint">2段階認証：${S.users[u].totp ? 'オン' : 'オフ'}。この端末ではログインしたままになります（自分でログアウトするか、1か月使わなかったときにログアウトします）。</p>
@@ -1758,6 +1899,12 @@ function openSettings(i) {
     <div class="btnrow"><button type="button" class="danger" data-do="logout">ログアウト</button></div>${closeBtn}`);
 }
 
+function soundRows(u) {
+  const row = (kind, label) => `<div class="sndrow"><span>${label}</span><select data-snd="${kind}" aria-label="${label}">${Object.entries(SOUNDS[kind]).map(([k, v]) => `<option value="${k}"${soundOf(kind, u) === k ? ' selected' : ''}>${v[0]}</option>`).join('')}</select>
+    <button type="button" class="ic sndplay" data-sndplay="${kind}" aria-label="${label}を試しに鳴らす">▶</button></div>`;
+  return row('ring', '着信音') + row('back', '発信音') + row('notif', '通知音')
+    + '<p class="hint">通知音は、アプリを開いているときに新しいメッセージが届くと鳴ります。アプリを閉じているときの通知の音は、端末の設定の音になります（アプリからは変えられません）。</p>';
+}
 /* プロフィール：自分なら編集、他人なら表示＋トーク開始 */
 function openProfile(i, who) {
   const u = P[i].user;
@@ -2368,6 +2515,16 @@ function doAct(i, act) {
     return closeSheet(i);
   }
   if (act === 'reply') { closeSheet(i); return startReply(i, m.id); }
+  if (act === 'retryq') { closeSheet(i); m.until = 0; return flushOutbox(true); }
+  if (act === 'dropq') {
+    closeSheet(i); S.msgs = S.msgs.filter(x => x !== m);
+    if (m.upload) { dbDel('outfile:' + m.upload).catch(() => {}); }
+    saveOutbox(); render();
+    const t = tx(m, u), inp = $('in' + i);
+    if (!inp.value && t && !isFileText(t) && !isPollText(t) && !isCallText(t)) { inp.value = t; updateSend(i); }
+    return toast(i, '送信をやめました');
+  }
+  if (act === 'fwd') return openForward(i, m.id);
   if (act === 'cancelsched') return cancelScheduled(i, m.id);
   if (act === 'edit') { closeSheet(i); if (Date.now() - m.ts < EDIT_LIMIT) startEdit(i, m); return; }
   if (act === 'hist') return openHistory(i, m.id);
@@ -2548,7 +2705,7 @@ async function finishServerLogin(i, wrapKey, key) {
   const { data: fl } = await sb.auth.mfa.listFactors();
   S.users[ME].totp = ((fl && fl.totp) || []).some(x => x.status === 'verified') ? 'on' : '';
   await finishLogin(i, ME, wrapKey, key);
-  startRealtime(); syncTypingChannels(); syncPush();
+  startRealtime(); syncTypingChannels(); syncPush(); setTimeout(loadOutbox, 400);
   setTimeout(() => maybeAskPush(i), 900);
 }
 async function do2fa(i, f) {
@@ -2600,7 +2757,7 @@ function logout(i, why) {
   if (SERVER) {
     clearTimeout(saveTimer); savePrefs();
     stopRealtime(); sb.auth.signOut().catch(() => {});
-    ME = null; S = emptyState(); IDS = [];
+    ME = null; KNOWN = null; S = emptyState(); IDS = [];
   }
   P[i] = newPhone(null); resetComposer(i); render();
   $('lerr' + i).textContent = why || '';
@@ -2643,7 +2800,7 @@ async function restoreDevice(i) {
       S.users[ME].totp = ((fl && fl.totp) || []).some(x => x.status === 'verified') ? 'on' : '';
       SESS[ME] = { priv: d.priv, roomKeys: new Map(), dec: new Map() };
       P[i] = newPhone(ME); P[i].active = Date.now(); resetComposer(i); saveDevice(i);
-      startRealtime(); syncTypingChannels(); syncPush();
+      startRealtime(); syncTypingChannels(); syncPush(); setTimeout(loadOutbox, 400);
       return true;
     } catch (e) {
       // 通信できないときは、保存したログイン状態を残したままログイン画面を出す（次に開いたときにまた試す）
@@ -2865,6 +3022,7 @@ phones.addEventListener('change', e => {
   const t = e.target, ph = t.closest('.phone'); if (!ph) return;
   const i = +ph.dataset.i, u = P[i].user;
   if (t.dataset.set) { S.per[u][t.dataset.set] = t.checked; render(); return; }
+  if (t.dataset.snd) { S.per[u]['snd_' + t.dataset.snd] = t.value; saveSoon(); if (!CALL) stopTone(); playSound(t.dataset.snd, t.value); return; }
   if (t.name === 'type' && t.form?.classList.contains('cform')) { t.form.dataset.type = t.value; $('cerr' + i).textContent = ''; return; }
   if (t.name === 'color') return previewProfile(i);
   if (t.dataset.img && t.files[0]) {
@@ -2907,6 +3065,7 @@ phones.addEventListener('submit', async e => {
   if (f.classList.contains('recsetform')) return submitRecoverySetup(i, f);
   if (f.classList.contains('repform')) return sendReport(i, f);
   if (f.classList.contains('bcform')) return saveCard(i, f);
+  if (f.classList.contains('fwdform')) return doForward(i, f);
   if (f.classList.contains('pollform')) return submitPoll(i, f);
   if (f.classList.contains('schedform')) return submitSchedule(i, f);
   if (f.classList.contains('tform')) return do2fa(i, f);
@@ -3678,21 +3837,89 @@ function showCall() {
 const callClock = () => { const s = callSecs(); return `通話中 ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 function hideCall() { const el = $('callov'); if (el) { el.hidden = true; el.innerHTML = ''; } }
 
-// 呼び出し音（着信音・呼び出し中の音）。音を鳴らせない状態では、振動だけ（対応端末）
-let toneCtx = null, toneTimer = null;
+// 着信音・発信音（呼び出し中の音）・通知音。端末の中で音を作って鳴らす（音のファイルは使わない）
+// 音を鳴らせない状態では、振動だけ（対応端末）
+let toneCtx = null, toneTimer = null, toneTimers = [];
 function unlockAudio() { try { toneCtx = toneCtx || new (window.AudioContext || window.webkitAudioContext)(); if (toneCtx.state === 'suspended') toneCtx.resume(); } catch (e) { /* 音なしで続ける */ } }
-function beep(freqs, dur, vol) {
+// 最初に画面に触れたときに、音を鳴らせる状態にしておく（ブラウザの決まりで、触れる前は鳴らせない）
+['pointerdown', 'keydown'].forEach(t => addEventListener(t, () => { if (!toneCtx || toneCtx.state !== 'running') unlockAudio(); }, { capture: true, passive: true }));
+// 着信音・発信音は、止めたらすぐ消えるように、まとめて1つの出口（toneBus）を通す
+let toneBus = null;
+const outNode = () => toneBus || toneCtx.destination;
+const NOTE = n => 440 * 2 ** ((n - 69) / 12); // MIDIの番号 → 周波数（72 = ド）
+// 音色：partials は [倍音の倍率, 大きさ]、decay は余韻の長さ（秒）
+const TIMBRE = {
+  marimba: { partials: [[1, 1], [4, 0.22], [10, 0.05]], attack: 0.004, decay: 0.55, type: 'sine' },
+  bell:    { partials: [[1, 1], [2.76, 0.35], [5.4, 0.15], [8.9, 0.06]], attack: 0.003, decay: 1.6, type: 'sine' },
+  soft:    { partials: [[1, 1], [2, 0.12]], attack: 0.03, decay: 0.9, type: 'sine' },
+  pluck:   { partials: [[1, 1], [3, 0.1]], attack: 0.002, decay: 0.28, type: 'triangle' }
+};
+function tone(freq, at, vol, timbre, len) {
   if (!toneCtx || toneCtx.state !== 'running') return;
-  const t0 = toneCtx.currentTime, g = toneCtx.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.02); g.gain.setValueAtTime(vol, t0 + dur - 0.05); g.gain.linearRampToValueAtTime(0, t0 + dur); g.connect(toneCtx.destination);
-  freqs.forEach(f => { const o = toneCtx.createOscillator(); o.frequency.value = f; o.connect(g); o.start(t0); o.stop(t0 + dur); });
+  const T = TIMBRE[timbre] || TIMBRE.soft, t0 = toneCtx.currentTime + at, d = len || T.decay;
+  for (const [mul, amp] of T.partials) {
+    const o = toneCtx.createOscillator(), g = toneCtx.createGain();
+    o.type = T.type; o.frequency.value = freq * mul;
+    const pd = d / Math.max(1, mul / 2); // 高い倍音ほど早く消える
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol * amp, t0 + T.attack); g.gain.exponentialRampToValueAtTime(0.0001, t0 + pd);
+    o.connect(g); g.connect(outNode()); o.start(t0); o.stop(t0 + pd + 0.05);
+  }
 }
+// 一定の高さの音（電話の呼び出し音のような音）。mod を付けると「ルルル」と震える
+function hum(freqs, at, dur, vol, mod) {
+  if (!toneCtx || toneCtx.state !== 'running') return;
+  const t0 = toneCtx.currentTime + at, g = toneCtx.createGain();
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.03); g.gain.setValueAtTime(vol, t0 + dur - 0.06); g.gain.linearRampToValueAtTime(0, t0 + dur);
+  let out = g;
+  if (mod) { // 振幅を揺らす
+    const am = toneCtx.createGain(), lfo = toneCtx.createOscillator(), depth = toneCtx.createGain();
+    am.gain.value = 0.5; lfo.frequency.value = mod; depth.gain.value = 0.5; lfo.connect(depth); depth.connect(am.gain);
+    g.connect(am); out = am; lfo.start(t0); lfo.stop(t0 + dur + 0.05);
+  }
+  out.connect(outNode());
+  freqs.forEach(f => { const o = toneCtx.createOscillator(); o.frequency.value = f; o.connect(g); o.start(t0); o.stop(t0 + dur + 0.05); });
+}
+const seq = (notes, timbre, vol, step) => notes.forEach((n, k) => { if (n) [].concat(n).forEach(x => tone(NOTE(x), k * step, vol, timbre)); });
+// 選べる音：[名前, 鳴らし方, 繰り返す間隔(ミリ秒)]
+const SOUNDS = {
+  ring: {
+    yururi: ['ゆるり', () => { seq([72, 76, 79, 84, null, 79, 84, [76, 88]], 'marimba', 0.22, 0.14); }, 2600],
+    koro:   ['ころころ', () => { seq([79, 84, 79, 84, 88, 84, 91, null, 79, 84, 79, 84, 88, 84, 91], 'marimba', 0.2, 0.11); }, 2900],
+    kirara: ['きらら', () => { seq([[84, 88], null, [86, 91], null, [88, 93]], 'bell', 0.12, 0.2); seq([[84, 88], null, [86, 91], null, [88, 93]].map(x => x && x.map(v => v + 12)), 'bell', 0.05, 0.2); }, 2600],
+    pururu: ['プルルル（電話）', () => { hum([1000], 0, 1.0, 0.07, 16); hum([1000], 1.4, 1.0, 0.07, 16); }, 4000],
+    classic: ['シンプル（以前の音）', () => { hum([880, 1320], 0, 0.35, 0.12); hum([880, 1320], 0.45, 0.35, 0.12); }, 2500]
+  },
+  back: {
+    soft:    ['やさしい', () => { tone(NOTE(76), 0, 0.12, 'soft', 1.1); tone(NOTE(72), 0.5, 0.1, 'soft', 1.2); }, 3000],
+    pururu:  ['プルルル（電話）', () => { hum([400], 0, 1.0, 0.07, 16); }, 3000],
+    pon:     ['ぽろん', () => { seq([79, 84], 'marimba', 0.14, 0.18); }, 2500],
+    classic: ['シンプル（以前の音）', () => { hum([400, 450], 0, 1.0, 0.06); }, 3000]
+  },
+  notif: {
+    pon:    ['ぽん', () => { seq([84, 91], 'marimba', 0.2, 0.09); }],
+    kirari: ['きらり', () => { seq([[88, 96]], 'bell', 0.1, 0); }],
+    puku:   ['ぷくっ', () => { seq([79, 86], 'pluck', 0.2, 0.07); }],
+    piko:   ['ピコッ', () => { hum([1320], 0, 0.06, 0.07); hum([1760], 0.08, 0.08, 0.07); }],
+    none:   ['鳴らさない', () => {}]
+  }
+};
+const SOUND_DEF = { ring: 'yururi', back: 'soft', notif: 'pon' };
+const soundOf = (kind, u) => { const v = (S.per[u || ME || (P[0] && P[0].user)] || {})['snd_' + kind]; return SOUNDS[kind][v] ? v : SOUND_DEF[kind]; };
+function playSound(kind, name) { unlockAudio(); const s = SOUNDS[kind][name || soundOf(kind)]; if (s) s[1](); }
 function startTone(kind) {
   stopTone(); unlockAudio();
-  const play = kind === 'ring' ? () => { beep([880, 1320], 0.35, 0.12); setTimeout(() => beep([880, 1320], 0.35, 0.12), 450); if (navigator.vibrate) navigator.vibrate([400, 200, 400]); }
-    : () => beep([400, 450], 1.0, 0.06);
-  play(); toneTimer = setInterval(play, kind === 'ring' ? 2500 : 3000);
+  const s = SOUNDS[kind][soundOf(kind)];
+  if (toneCtx) { try { toneBus = toneCtx.createGain(); toneBus.connect(toneCtx.destination); } catch (e) { toneBus = null; } }
+  const play = () => { s[1](); if (kind === 'ring' && navigator.vibrate) navigator.vibrate([400, 200, 400]); };
+  play(); toneTimer = setInterval(play, s[2]);
 }
-function stopTone() { clearInterval(toneTimer); toneTimer = null; if (navigator.vibrate) navigator.vibrate(0); }
+// 新しいメッセージが届いたときの音（アプリを開いているときだけ。閉じているときは端末の通知音が鳴る）
+let notifAt = 0;
+function playNotif() {
+  if (document.hidden || Date.now() - notifAt < 1500 || CALL) return; // 続けて届いたときは1回だけ
+  notifAt = Date.now(); playSound('notif');
+}
+function stopTone() { clearInterval(toneTimer); toneTimer = null; if (toneBus) { const b = toneBus; toneBus = null; try { b.gain.setTargetAtTime(0, toneCtx.currentTime, 0.03); setTimeout(() => b.disconnect(), 300); } catch (e) { /* 止まっていればよい */ } } if (navigator.vibrate) navigator.vibrate(0); }
 document.addEventListener('click', e => {
   const b = e.target.closest('#callov button'); if (!b) return;
   const d = b.dataset;
@@ -3719,7 +3946,11 @@ const fileStore = {
     else await dbSet('media:' + path, bytes);
   },
   async get(path) {
-    if (SERVER) { const { data, error } = await sb.storage.from('media').download(path); if (error || !data) throw new Error('ファイルを読み込めませんでした'); return data.arrayBuffer(); }
+    if (SERVER) {
+      const { data, error } = await sb.storage.from('media').download(path);
+      if (error || !data) { const v = await dbGet('outfile:' + path).catch(() => null); if (v) return v; throw new Error('ファイルを読み込めませんでした'); }
+      return data.arrayBuffer();
+    }
     const v = await dbGet('media:' + path); if (!v) throw new Error('ファイルが見つかりません'); return v;
   },
   async del(paths) { if (!paths.length) return; if (SERVER) { try { await sb.storage.from('media').remove(paths); } catch (e) { /* 残っても暗号化済み */ } } else for (const p of paths) await dbDel('media:' + p); }
@@ -3782,25 +4013,33 @@ async function sendFiles(i, files) {
   for (const file of [...files].slice(0, 10)) {
     let info;
     try { info = await prepFile(file); } catch (e) { toast(i, e.message); continue; }
-    const se = SESS[u], key0 = await sendKey(r, u); if (!key0 || !se) return toast(i, '暗号鍵の準備ができていません');
-    const now = Date.now(), m = uMsg(r.id, u, '', now, [], { pending: true, until: now });
-    delete m._p; m.ep = curEp(r);
-    const path = r.id + '/' + newId() + '.bin';
-    const meta = { k: info.k, p: path, n: info.n, s: info.blob.size, m: info.mime, w: info.w || 0, h: info.h || 0, t: info.t || '', d: info.d || 0 };
-    se.dec.set(m.id, { ver: 1, text: FILE_MARK + JSON.stringify(Object.assign({ up: true }, meta)), hist: [] });
-    S.msgs.push(m); stickRoom(r.id); $('log' + i).dataset.stick = '1'; render();
-    try {
-      const fk = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']), iv = rnd(12);
-      const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc8.encode('media|' + path) }, fk, await info.blob.arrayBuffer());
-      await fileStore.put(path, ct);
-      meta.key = b64(await crypto.subtle.exportKey('raw', fk)); meta.iv = b64(iv);
-      MEDIA_URL.set(path, URL.createObjectURL(new Blob([info.blob], { type: info.mime }))); // 送った本人はすぐ見られる
-      const text = FILE_MARK + JSON.stringify(meta), key = await sendKey(room(r.id), u);
-      m.ep = curEp(room(r.id)); m.enc = await seal(key, text, aad(r.id, m.id));
-      se.dec.set(m.id, { ver: 1, text, hist: [] });
-      deliver(m);
-    } catch (e) { S.msgs = S.msgs.filter(x => x !== m); toast(i, '送信できませんでした：' + errText(e)); render(); }
+    if (await sendPrepared(i, r.id, info, true) === 'nokey') return;
   }
+}
+// 用意できた写真・動画・ファイル（info）を、トーク rid に送る。転送でも使う
+async function sendPrepared(i, rid, info, stick) {
+  const u = P[i].user, r = room(rid), se = SESS[u], key0 = r && await sendKey(r, u);
+  if (!key0 || !se) { toast(i, '暗号鍵の準備ができていません'); return 'nokey'; }
+  const now = Date.now(), m = uMsg(r.id, u, '', now, [], { pending: true, until: now });
+  delete m._p; m.ep = curEp(r);
+  const path = r.id + '/' + newId() + '.bin';
+  const meta = { k: info.k, p: path, n: info.n, s: info.blob.size, m: info.mime, w: info.w || 0, h: info.h || 0, t: info.t || '', d: info.d || 0 };
+  se.dec.set(m.id, { ver: 1, text: FILE_MARK + JSON.stringify(Object.assign({ up: true }, meta)), hist: [] });
+  S.msgs.push(m); stickRoom(r.id); if (stick) $('log' + i).dataset.stick = '1'; render();
+  try {
+    const fk = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']), iv = rnd(12);
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc8.encode('media|' + path) }, fk, await info.blob.arrayBuffer());
+    try { await fileStore.put(path, ct); }
+    catch (e) { if (!SERVER || !isNetErr(e)) throw e; await dbSet('outfile:' + path, ct); m.upload = path; } // 電波がない：暗号化したまま端末にためて、あとで置く
+    meta.key = b64(await crypto.subtle.exportKey('raw', fk)); meta.iv = b64(iv);
+    MEDIA_URL.set(path, URL.createObjectURL(new Blob([info.blob], { type: info.mime }))); // 送った本人はすぐ見られる
+    const text = FILE_MARK + JSON.stringify(meta), key = await sendKey(room(r.id), u);
+    m.ep = curEp(room(r.id)); m.enc = await seal(key, text, aad(r.id, m.id));
+    se.dec.set(m.id, { ver: 1, text, hist: [] });
+    if (m.upload) queueOffline(m, true), toast(i, '電波が戻ったら自動で送ります'), flushOutbox();
+    else deliver(m);
+    return 'ok';
+  } catch (e) { S.msgs = S.msgs.filter(x => x !== m); toast(i, '送信できませんでした：' + errText(e)); render(); return 'err'; }
 }
 const MEDIA_URL = new Map(); // 置き場所 -> 復号した中身のURL（この画面を開いている間だけ）
 async function mediaUrl(f) {
@@ -3862,6 +4101,65 @@ function openAttach(i) {
     </div><p class="hint">写真・動画・ファイルは1つ45MBまで、1度に10個まで送れます。暗号化して送るので、トークのメンバーしか開けません。<br><b>送ってから3日で削除されます。</b>残したいものは、開いて「保存」してください。</p>${closeBtn}`);
 }
 phones.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.attachfile) { const i = +t.closest('.phone').dataset.i; const fl = [...(t.files || [])]; t.value = ''; sendFiles(i, fl); } });
+
+/* ---------- 転送：メッセージや写真を、ほかのトークへ送る ----------
+   文字はそのまま、写真・動画・ファイルは自分の端末で一度開いてから、送り先のトークの鍵で暗号化し直して送る
+   （元のトークの鍵や置き場所は使わないので、送り先の人は元のトークを見られない） */
+const FWD_MAX = 10;
+// 転送できなければ理由、できれば ''、転送の対象外（通話の記録・アンケート）なら null
+function canForward(m, u) {
+  const t = tx(m, u);
+  if (m.type !== 'user' || m.unsent || isCallText(t) || isPollText(t)) return null;
+  if (isFileText(t)) { const f = fileInfo(t) || {}; if (f.up || !f.key) return '送信中のファイルは転送できません'; if (mediaGone(m)) return '保存期間が過ぎたため転送できません'; }
+  return '';
+}
+function forwardTargets(u, from) {
+  return S.rooms.filter(r => r.members.includes(u) && canPost(r, u) && !(r.type === 'dm' && isBlocked(u, partner(r, u))))
+    .map(r => { const ms = roomMsgs(r.id, u); return { r, ts: ms.length ? ms[ms.length - 1].ts : 0 }; })
+    .sort((a, b) => (b.r.id === from) - (a.r.id === from) || b.ts - a.ts).map(x => x.r);
+}
+function openForward(i, id) {
+  const u = P[i].user, m = msgOf(id); if (!m || canForward(m, u)) return;
+  const list = forwardTargets(u, m.room);
+  showSheet(i, `<h3>転送</h3><div class="fwdprev">${esc(summaryText(tx(m, u), m.sender === u).slice(0, 80))}</div>
+    <form class="fwdform" data-id="${m.id}">
+      <label class="sbar">${ic('search')}<input type="search" class="fwdq" placeholder="トークを探す" aria-label="送り先のトークを探す"></label>
+      <div class="fwdlist">${list.map(r => `<label class="fwdrow" data-name="${esc(norm(roomName(r, u)))}"><input type="checkbox" name="to" value="${r.id}">${r.type === 'dm' ? avHtml(partner(r, u), 'av sm') : roomAv(r, u, 'av sm')}<span>${esc(roomName(r, u))}${r.id === m.room ? '<small>（このトーク）</small>' : ''}</span></label>`).join('') || '<p class="hint">送れるトークがありません。</p>'}</div>
+      <p class="hint" id="fwdn${i}">送り先を選んでください（${FWD_MAX}件まで）</p>
+      <div class="btnrow"><button type="button" data-do="close">キャンセル</button><button type="submit" class="primary" disabled>転送</button></div>
+    </form>`);
+}
+phones.addEventListener('input', e => {
+  const t = e.target; if (!t.classList) return;
+  if (t.classList.contains('fwdq')) { const q = norm(t.value.trim()); t.form.querySelectorAll('.fwdrow').forEach(r => { r.hidden = !!q && !r.dataset.name.includes(q); }); }
+});
+phones.addEventListener('change', e => {
+  const t = e.target; if (!t.form || !t.form.classList.contains('fwdform') || t.name !== 'to') return;
+  const f = t.form, on = f.querySelectorAll('input[name=to]:checked'), i = +f.closest('.phone').dataset.i;
+  if (on.length > FWD_MAX) { t.checked = false; return toast(i, `一度に転送できるのは${FWD_MAX}件までです`); }
+  const n = f.querySelectorAll('input[name=to]:checked').length;
+  f.querySelector('button[type=submit]').disabled = !n;
+  $('fwdn' + i).textContent = n ? `${n}件のトークに送ります` : `送り先を選んでください（${FWD_MAX}件まで）`;
+});
+async function doForward(i, f) {
+  const u = P[i].user, m = msgOf(+f.dataset.id), to = [...f.querySelectorAll('input[name=to]:checked')].map(x => x.value).slice(0, FWD_MAX);
+  if (!m || !to.length || canForward(m, u)) return;
+  const t = tx(m, u), btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = '転送中…';
+  let info = null;
+  if (isFileText(t)) {
+    const fi = fileInfo(t);
+    try { const blob = await (await fetch(await mediaUrl(fi))).blob(); info = { k: fi.k, blob, mime: fi.m, n: fi.n, w: fi.w, h: fi.h, t: fi.t, d: fi.d }; }
+    catch (e) { btn.disabled = false; btn.textContent = '転送'; return toast(i, '転送できませんでした：' + errText(e)); }
+  }
+  closeSheet(i);
+  let ok = 0;
+  for (const rid of to) {
+    const r = room(rid); if (!r || !canPost(r, u)) continue;
+    if (info) { if (await sendPrepared(i, rid, info, rid === P[i].room) === 'ok') ok++; }
+    else if (await sendSpecial(i, rid, t, { mentions: mentionsIn(t, r, u) })) ok++;
+  }
+  toast(i, ok === to.length ? (to.length === 1 ? `「${roomName(room(to[0]), u)}」に転送しました` : `${ok}件のトークに転送しました`) : `${to.length - ok}件のトークには転送できませんでした`);
+}
 
 /* ---------- アンケート・日程調整・予約送信 ----------
    ・質問と選択肢はメッセージ本文としてトークの鍵で暗号化する
@@ -4032,7 +4330,7 @@ function muteSection(i, r) {
       ${opt('on', 'オン', !st)}${st && st !== 'forever' ? opt('keep', esc(dayTime(st)) + 'までオフ', true) : ''}
       ${MUTE_OPTS.map(([l, v]) => opt(v, l + 'オフ', v === 'forever' && st === 'forever')).join('')}
     </select></div>
-    <p class="mutenote">オフでも${r.type !== 'dm' ? 'メンションと' : ''}通話の着信は通知されます</p>`;
+    <p class="mutenote">オフでも通話の着信は通知されます</p>`;
 }
 
 /* ---------- メッセージの検索（この端末の中で探す。暗号化したまま送られてくるので、サーバーは探せない） ---------- */
@@ -4056,9 +4354,11 @@ function runSearch(i) {
   }
   hits.sort((a, b) => b.m.ts - a.m.ts);
   const mark = t => { const n = norm(t), k = n.indexOf(q); if (k < 0) return esc(t.slice(0, 60)); const st = Math.max(0, k - 18); return (st ? '…' : '') + esc(t.slice(st, k)) + '<mark>' + esc(t.slice(k, k + q.length)) + '</mark>' + esc(t.slice(k + q.length, k + q.length + 40)); };
-  out.innerHTML = hits.length ? `<p class="hint">${hits.length}件${hits.length > 100 ? '（新しい100件を表示）' : ''}</p>` + hits.slice(0, 100).map(({ r, m, t }) =>
+  const more = rooms.filter(r => hasMore(r.id));
+  const moreBtn = more.length ? `<div class="btnrow"><button type="button" data-searchmore="1"${more.some(r => OLDER_BUSY.has(r.id)) ? ' disabled' : ''}>さらに前のメッセージも探す</button></div>` : '';
+  out.innerHTML = (hits.length ? `<p class="hint">${hits.length}件${hits.length > 100 ? '（新しい100件を表示）' : ''}</p>` + hits.slice(0, 100).map(({ r, m, t }) =>
     `<button type="button" class="srow" data-gomsg="${r.id}|${m.id}">${avHtml(m.sender, 'av sm')}<span class="st"><b>${esc(r.type === 'dm' ? roomName(r, u) : roomName(r, u) + '・' + uname(m.sender))}</b><span>${mark(t)}</span></span><small>${md(m.ts)}</small></button>`).join('')
-    : '<p class="hint">見つかりませんでした。</p>';
+    : '<p class="hint">見つかりませんでした。</p>') + moreBtn;
 }
 phones.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('srch')) runSearch(+e.target.closest('.phone').dataset.i); });
 phones.addEventListener('change', e => {
@@ -4066,6 +4366,15 @@ phones.addEventListener('change', e => {
   const i = +t.closest('.phone').dataset.i;
   setMute(i, P[i].room, t.value === 'on' ? null : t.value === 'forever' ? 'forever' : Date.now() + +t.value);
 });
+// 暗号化されているのでサーバーでは探せない。古いメッセージを読み込んでから、この端末で探し直す
+async function searchMore(i) {
+  const inp = $('srch' + i); if (!inp) return;
+  const u = P[i].user, rid = inp.dataset.rid, rooms = S.rooms.filter(r => r.members.includes(u) && (!rid || r.id === rid) && hasMore(r.id));
+  const btn = $('sres' + i).querySelector('[data-searchmore]'); if (btn) { btn.disabled = true; btn.textContent = '読み込んでいます…'; }
+  try { for (let k = 0; k < (rid ? 3 : 1); k++) for (const r of rooms) await fetchOlder(r.id); await syncDecrypt(); }
+  catch (e) { toast(i, '読み込めませんでした：' + errText(e)); }
+  render(); runSearch(i);
+}
 function gotoMsg(i, rid, id) { closeSheet(i); if (P[i].room !== rid) openRoom(i, rid); setTimeout(() => goto(i, id), 120); }
 
 /* ---------- メンション（グループ・掲示板で @名前） ---------- */
@@ -4227,6 +4536,10 @@ phones.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   const d = t.dataset;
   if (d.open) openRoom(i, d.open);
+  else if (d.m && (msgOf(+d.m) || {}).offline) openMenu(i, +d.m);
+  else if (d.older) loadOlder(i, p.room);
+  else if (d.searchmore) searchMore(i);
+  else if (d.sndplay) { if (!CALL) stopTone(); playSound(d.sndplay, $('card' + i).querySelector(`[data-snd="${d.sndplay}"]`).value); } // 送信待ちの吹き出しは、タップで「今すぐ送る・やめる」
   else if (d.back) { setTyping(p.user, null); p.room = null; resetComposer(i); closeSheet(i); render(); }
   else if (d.new) openCreate(i);
   else if (d.tabto) { if (p.room) { setTyping(p.user, null); p.room = null; resetComposer(i); } p.tab = d.tabto; render(); }
@@ -4338,7 +4651,7 @@ setInterval(() => {
   const now = Date.now(); let arrived = false;
   for (const m of S.msgs) {
     if (!m.pending) continue;
-    if (now >= m.until) { if (!m.sending && m.enc) deliver(m); } // 暗号化が済んでいないもの（写真の送信準備中など）はまだ送らない
+    if (now >= m.until) { if (!m.sending && m.enc && !m.offline) deliver(m); } // 暗号化が済んでいないもの（写真の送信準備中など）はまだ送らない
     else document.querySelectorAll(`[data-cd="${m.id}"]`).forEach(el => { el.textContent = secLeft(m); });
   }
   if (arrived) render();

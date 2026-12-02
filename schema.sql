@@ -440,6 +440,28 @@ begin
 end $$;
 
 -- ---------- まとめて読み込む（ログイン後と、更新の知らせを受けたとき） ----------
+-- メッセージ1件の形（bootstrap と、古いメッセージの読み込みで共通）
+create or replace function public.msg_json(m public.messages) returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_build_object(
+    'id', m.id, 'room', m.room_id, 'kind', m.kind, 'sender', m.sender, 'ts', public.ms(m.ts), 'ep', m.ep,
+    'enc', m.enc, 'text', m.text, 'history', m.history, 'edited_at', public.ms(m.edited_at),
+    'unsent', m.unsent, 'no_reply', m.no_reply, 'reply_to', m.reply_to,
+    'mentions', to_jsonb(m.mentions), 'scheduled', m.scheduled);
+$$;
+
+-- 長いトーク：古いメッセージは、さかのぼったときに少しずつ読み込む
+create or replace function public.older_messages(p jsonb) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare me uuid := public.me(); rid uuid := (p ->> 'room')::uuid; before timestamptz := to_timestamp(((p ->> 'before')::bigint - 0.5) / 1000.0); -- ミリ秒は四捨五入しているので、ちょうど境目の1件を含めない
+  n int := least(greatest(coalesce((p ->> 'limit')::int, 100), 1), 200);
+begin
+  if not public.is_member(rid, me) then raise exception 'このトークは見られません'; end if;
+  return coalesce((select jsonb_agg(public.msg_json(m) order by m.ts) from (
+    select * from public.messages m where m.room_id = rid and m.ts < before and m.ts <= now() and not (me = any (m.hidden_for))
+    order by m.ts desc limit n) m), '[]');
+end $$;
+
 create or replace function public.bootstrap(p jsonb default '{}') returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := public.me();
@@ -462,13 +484,12 @@ begin
                        from public.rooms r where public.is_member(r.id, me)), '[]'),
     'keys', coalesce((select jsonb_agg(jsonb_build_object('room', k.room_id, 'epoch', k.epoch, 'entry', k.entry))
                       from public.room_keys k where k.user_id = me), '[]'),
-    'messages', coalesce((select jsonb_agg(jsonb_build_object(
-                            'id', m.id, 'room', m.room_id, 'kind', m.kind, 'sender', m.sender, 'ts', public.ms(m.ts), 'ep', m.ep,
-                            'enc', m.enc, 'text', m.text, 'history', m.history, 'edited_at', public.ms(m.edited_at),
-                            'unsent', m.unsent, 'no_reply', m.no_reply, 'reply_to', m.reply_to,
-                            'mentions', to_jsonb(m.mentions), 'scheduled', m.scheduled) order by m.ts)
-                          from public.messages m where public.is_member(m.room_id, me) and not (me = any (m.hidden_for))
-                            and (m.ts <= now() or m.sender = me)), '[]'),
+    'messages', coalesce((select jsonb_agg(public.msg_json(m) order by m.ts)
+                          from public.rooms r cross join lateral (
+                            select * from public.messages m where m.room_id = r.id and not (me = any (m.hidden_for))
+                              and (m.ts <= now() or m.sender = me) order by m.ts desc limit 150) m
+                          where public.is_member(r.id, me)), '[]'),
+    'page', 150,
     'reactions', coalesce((select jsonb_agg(jsonb_build_object('id', x.message_id, 'user', x.user_id, 'emoji', x.emoji))
                            from public.reactions x where public.is_member(x.room_id, me)), '[]'),
     'votes', coalesce((select jsonb_agg(jsonb_build_object('id', v.message_id, 'user', v.user_id, 'enc', v.enc))
@@ -646,6 +667,9 @@ create or replace function public.send_message(p jsonb) returns bigint
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := public.me(); rid uuid := (p ->> 'room')::uuid; r public.rooms; t timestamptz; ment uuid[]; at timestamptz; hide uuid[];
 begin
+  -- 電波が悪くて返事だけ届かなかったときの送り直し：同じメッセージがすでに届いていれば、そのまま成功にする
+  select m.ts into t from public.messages m where m.id = (p ->> 'id')::bigint and m.sender = me and m.room_id = rid;
+  if found then return public.ms(t); end if;
   select * into r from public.rooms where id = rid;
   if r.id is null or not public.is_member(rid, me) then raise exception 'このトークには送信できません'; end if;
   if r.type = 'board' and not (me = any (r.speakers)) then raise exception 'この掲示板では発言できません'; end if;
@@ -734,12 +758,13 @@ begin
   select * into r from public.rooms where id = m.room_id;
   me := m.sender;
   return jsonb_build_object(
+    -- 表示：1行目に送り主の名前（グループ・掲示板はトーク名）、2行目に「新しいメッセージがあります。」
     'title', case when r.type = 'dm' then public.uname(me) else r.name end,
-    'body', case when m.call = 'ring' then '📞 音声通話の着信です' when m.call = 'missed' then '不在着信があります'
-                 when r.type = 'dm' then '新しいメッセージがあります' else public.uname(me) || 'さんからメッセージがあります' end,
+    'body', case when m.call = 'ring' then '📞 音声通話の着信があります。'
+                 when m.call = 'missed' then '不在着信があります。'
+                 else '新しいメッセージがあります。' end,
     'room', r.id,
     'subs', coalesce((select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth,
-                        'body', case when s.user_id = any (m.mentions) then public.uname(me) || 'さんがあなたをメンションしました' end,
                         -- アプリのアイコンに出す未読の数
                         'badge', (select count(*) from public.messages m2 join public.room_members r2 on r2.room_id = m2.room_id and r2.user_id = s.user_id
                                   where m2.kind = 'user' and m2.sender is distinct from s.user_id and not m2.unsent and m2.ts > r2.last_read and m2.ts <= now()
@@ -747,7 +772,7 @@ begin
                       from public.push_subs s join public.room_members rm on rm.user_id = s.user_id
                       where rm.room_id = r.id and s.user_id <> me and not (s.user_id = any (m.hidden_for))
                         and (rm.viewing_until is null or rm.viewing_until < now())
-                        and (rm.muted_until is null or rm.muted_until < now() or m.call = 'ring' or s.user_id = any (m.mentions))), '[]'));
+                        and (rm.muted_until is null or rm.muted_until < now() or m.call = 'ring')), '[]'));
 end $$;
 
 create or replace function public.push_targets(p jsonb) returns jsonb
@@ -1006,7 +1031,7 @@ begin
                            'leave_room','ban_member','unban_member','rotate_key','rename_room','set_role','send_message','edit_message','unsend_message','mark_read',
                            'save_push','delete_push','push_targets','push_gone','make_invite','use_invite','post_story','list_stories','view_story','delete_story','set_viewing',
                            'block_user','report_user','set_mute','react','vote_poll','cancel_scheduled','set_recovery',
-                           'save_bday_card','delete_bday_card','list_bday_cards'] loop
+                           'save_bday_card','delete_bday_card','list_bday_cards','older_messages'] loop
     execute format('revoke all on function public.%I(jsonb) from public', f);
     if exists (select 1 from pg_roles where rolname = 'anon') then execute format('revoke all on function public.%I(jsonb) from anon', f); end if;
     if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('grant execute on function public.%I(jsonb) to authenticated', f); end if;
@@ -1105,6 +1130,32 @@ begin
     begin alter publication supabase_realtime add table public.poll_votes;   exception when duplicate_object then null; end;
   end if;
 end $$;
+
+-- ---------- 無料枠の見張り：使っている量をまとめる（GitHub Actions の usage.yml が毎日読む。アプリからは呼べない）----------
+create or replace function public.usage_report() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare sb bigint := 0; sf bigint := 0;
+begin
+  if to_regclass('storage.objects') is not null then
+    execute 'select coalesce(sum((metadata ->> ''size'')::bigint), 0), count(*) from storage.objects' into sb, sf;
+  end if;
+  return jsonb_build_object(
+    'db_bytes',      pg_database_size(current_database()),
+    'storage_bytes', sb,
+    'storage_files', sf,
+    'mau',           (select count(*) from auth.users u where u.last_sign_in_at > now() - interval '30 days'),
+    'users',         (select count(*) from auth.users),
+    'messages',      (select count(*) from public.messages),
+    'biggest',       coalesce((select jsonb_agg(jsonb_build_object('table', t.relname, 'bytes', t.sz) order by t.sz desc)
+                               from (select c.relname, pg_total_relation_size(c.oid) sz from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                                     where n.nspname = 'public' and c.relkind = 'r' order by 2 desc limit 5) t), '[]'));
+end $$;
+revoke all on function public.usage_report() from public;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on function public.usage_report() from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then revoke all on function public.usage_report() from authenticated; end if;
+end $$;
+revoke all on function public.msg_json(public.messages) from public;
 
 -- ログインしていなくても呼べる関数（復元・自動停止対策・予約送信の通知）。それぞれ中で合言葉やコードを確かめる
 do $$

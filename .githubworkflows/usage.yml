@@ -1,0 +1,92 @@
+# 無料枠の見張り：Supabase の使用量を毎日調べ、無料枠に近づいたら知らせます。
+#   ・80%を超えたら：この処理を「失敗」にして（GitHub からメールが届きます）、Issue を作ります
+#   ・70%を超えたら：Actions の結果に注意を出します
+# 必要な設定：バックアップと同じ SUPABASE_DB_URL（Settings → Secrets and variables → Actions）
+# 調べるもの：データベースの大きさ（500MB）・写真などのファイル（1GB）・30日以内にログインした人（50,000人）
+# 転送量（5GB/月）はデータベースからは調べられないため、Supabase の「Usage」画面で確認してください。
+name: 無料枠の見張り
+
+on:
+  schedule:
+    - cron: '7 0 * * *'  # 毎日 9:07（日本時間）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  usage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      DB_LIMIT_MB: '500'        # 無料枠：データベース
+      STORAGE_LIMIT_MB: '1024'  # 無料枠：ファイル
+      MAU_LIMIT: '50000'        # 無料枠：月間の利用者
+      WARN_PCT: '70'
+      ALERT_PCT: '80'
+    steps:
+      - name: 設定の確認
+        run: |
+          if [ -z "$DB_URL" ]; then
+            echo "::error::Settings → Secrets and variables → Actions に SUPABASE_DB_URL を登録してください（バックアップと同じもの）"
+            exit 1
+          fi
+
+      - name: 使用量を調べる
+        run: |
+          set -euo pipefail
+          docker run --rm -e DB_URL postgres:17 \
+            psql "$DB_URL" -X -t -A -v ON_ERROR_STOP=1 -c 'select public.usage_report()' > usage.json \
+            || { echo "::error::使用量を読めませんでした。Supabase の SQL Editor で最新の schema.sql を実行してください"; exit 1; }
+          cat usage.json
+
+      - name: 判定して知らせる
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          db=$(jq '.db_bytes' usage.json); st=$(jq '.storage_bytes' usage.json); mau=$(jq '.mau' usage.json)
+          pct() { echo $(( $1 * 100 / $2 )); }
+          dbp=$(pct "$db" $(( DB_LIMIT_MB * 1048576 ))); stp=$(pct "$st" $(( STORAGE_LIMIT_MB * 1048576 ))); maup=$(pct "$mau" "$MAU_LIMIT")
+          mb() { awk -v b="$1" 'BEGIN { printf "%.1f", b / 1048576 }'; }
+          mark() { if [ "$1" -ge "$ALERT_PCT" ]; then echo '🔴'; elif [ "$1" -ge "$WARN_PCT" ]; then echo '🟡'; else echo '🟢'; fi; }
+          {
+            echo "## ゆるり：無料枠の使用量（$(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M')）"
+            echo ""
+            echo "| 項目 | 使用量 | 無料枠 | 割合 |"
+            echo "|---|---|---|---|"
+            echo "| データベース | $(mb "$db") MB | ${DB_LIMIT_MB} MB | $(mark $dbp) ${dbp}% |"
+            echo "| ファイル（写真・動画など） | $(mb "$st") MB（$(jq '.storage_files' usage.json)個） | ${STORAGE_LIMIT_MB} MB | $(mark $stp) ${stp}% |"
+            echo "| 30日以内にログインした人 | ${mau}人 | ${MAU_LIMIT}人 | $(mark $maup) ${maup}% |"
+            echo ""
+            echo "登録者 $(jq '.users' usage.json)人・メッセージ $(jq '.messages' usage.json)件"
+            echo ""
+            echo "大きい表：$(jq -r '[.biggest[] | "\(.table) \((.bytes / 1048576 * 10 | floor) / 10)MB"] | join("、")' usage.json)"
+            echo ""
+            echo "転送量（月5GB）は Supabase の Usage 画面で確認してください。"
+          } > report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          max=$dbp; [ "$stp" -gt "$max" ] && max=$stp; [ "$maup" -gt "$max" ] && max=$maup
+          if [ "$max" -ge "$ALERT_PCT" ]; then
+            title="【ゆるり】Supabase の無料枠が ${ALERT_PCT}% を超えました"
+            {
+              cat report.md
+              echo ""
+              echo "### 対策の例"
+              echo "- ファイルが多い：写真・動画は3日で消える設定です。急に増えたときは、大きなファイルを送っている人がいないか確認する"
+              echo "- データベースが大きい：上の「大きい表」を確認する。消したデータの場所を空けるには SQL Editor で \`vacuum full\` を実行する"
+              echo "- 余裕がなければ：Supabase の Pro プラン（月25ドル）にする"
+            } > issue.md
+            if [ -z "$(gh issue list -R "$REPO" --state open --search "in:title 無料枠が" --json number -q '.[0].number')" ]; then
+              gh issue create -R "$REPO" --title "$title" --body-file issue.md || echo "::warning::Issue を作れませんでした"
+            else
+              gh issue comment "$(gh issue list -R "$REPO" --state open --search "in:title 無料枠が" --json number -q '.[0].number')" -R "$REPO" --body-file report.md || true
+            fi
+            echo "::error::無料枠の ${max}% まで使っています（くわしくは Summary を見てください）"
+            exit 1
+          elif [ "$max" -ge "$WARN_PCT" ]; then
+            echo "::warning::無料枠の ${max}% まで使っています"
+          fi
