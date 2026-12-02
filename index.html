@@ -341,7 +341,8 @@ a.btnlink{flex:1 1 120px;display:grid;place-items:center;min-height:44px;border-
 .steps li{margin:4px 0}
 .card .btnrow .primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 .hidelist li{display:flex;align-items:center;gap:10px;padding:6px 4px;border-top:1px solid var(--line);font-size:14px}
-.hidelist li span{flex:1}
+.hidelist li>span:not(.av){flex:1}
+.hidelist .av{flex:none}
 
 /* ---------- ストーリー ---------- */
 .ring{display:inline-grid;place-items:center;padding:5px;border-radius:50%;background:#06c755;flex:none}
