@@ -2,11 +2,11 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com 'sha256-C6krFK/VBTzRz8Xb+sgJTUIex+VakCgjD5uwLSrIqtE=' 'sha256-vl2WBDm6YTkrtUApJ7LJfQ1u/kutjYuXl81BXPZz+lc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co blob: data:; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com 'sha256-PByvG7pkSzBnh2OsrEQ+/e/OvAvl7twBV/QfxS7gmSI=' 'sha256-vl2WBDm6YTkrtUApJ7LJfQ1u/kutjYuXl81BXPZz+lc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co blob: data:; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>ゆるり</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#06c755">
+<meta name="theme-color" content="#d9703f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ゆるり">
@@ -16,21 +16,21 @@
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.104.1"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <style>
 /* VOICE: 親しみやすく、実際に配信されているメッセンジャーアプリそのもの
    IDEA: 机に2台のスマホを並べ、アカウントを切り替えながら会話する
    PICTURE: 2台のスマホ画面がページの主役（動くアプリそのもの）
-   COLOUR and TYPE: トーク背景はくすんだ青、自分の吹き出しは若草色、相手は白／灰色。M PLUS Rounded 1c
+   COLOUR and TYPE: デザイン「ゆうぐれ」。あんず色とクリーム色。自分の吹き出しはあんず色、相手は白。Zen Maru Gothic
    LAYOUT: 小さな見出し、その下に2台並び。760px未満は切替タブで1台ずつ */
 :root{color-scheme:light dark;--bg:light-dark(#e9edf1,#101418);--ink:light-dark(#17202a,#e8edf2);--sub:light-dark(#5b6673,#9aa6b2);
 --talk:light-dark(#8aa7cf,#1e2a38);--mine:#8fdc6a;--theirs:light-dark(#ffffff,#d9dde2);--bezel:light-dark(#1b2026,#000);
---screen:light-dark(#ffffff,#171c22);--soft:light-dark(#f2f4f6,#232a32);--line:light-dark(#e3e7eb,#2a323b);--accent:#06c755;--warn:light-dark(#fff4cc,#3a3320);--red:#e5484d}
+--screen:light-dark(#ffffff,#171c22);--soft:light-dark(#f2f4f6,#232a32);--line:light-dark(#e3e7eb,#2a323b);--accent:#d9703f;--warn:light-dark(#fff4cc,#3a3320);--red:#e5484d}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Maru Gothic","Hiragino Maru Gothic ProN",system-ui,sans-serif;overflow-x:clip}
 header.top{max-width:1000px;margin:0 auto;padding:28px 16px 8px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;justify-content:space-between}
 h1{font-size:32px;line-height:1.05;margin:0;text-wrap:balance}
 .note{font-size:13px;color:var(--sub);margin:4px 0 0;max-width:66ch}
@@ -58,6 +58,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .rows{flex:1;overflow-y:auto}
 .av{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;background-size:cover;background-position:center;border:0;padding:0}
 .av svg{width:55%;height:55%}
+.av{overflow:hidden}.av svg.sil{width:100%;height:100%;fill:#fff;align-self:stretch;justify-self:stretch}
 button.av{cursor:pointer}
 .av.sm{width:34px;height:34px;font-size:13px}
 .row{display:flex;gap:12px;align-items:center;width:100%;padding:10px 14px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;min-height:70px}
@@ -92,6 +93,21 @@ button.pill{border:0;font-family:inherit}
 .m.theirs .bub{border-top-left-radius:4px}.m.mine .bub{border-top-right-radius:4px}
 .bub.pend{opacity:.6;outline:2px dashed rgba(0,0,0,.35);outline-offset:-2px}
 .waitq{color:#d9480f;font-weight:700}
+.gcbar{display:flex;align-items:center;gap:8px;background:light-dark(#fdeee4,#33241a);font-size:14px;font-weight:700}
+.gcbar[hidden]{display:none}
+.gcdot{width:9px;height:9px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 0 rgba(229,72,77,.6);animation:gcp 1.6s infinite}
+@keyframes gcp{70%{box-shadow:0 0 0 8px rgba(229,72,77,0)}100%{box-shadow:0 0 0 0 rgba(229,72,77,0)}}
+.gcjoin{border:0;background:var(--accent);color:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;font-weight:700}
+.gcgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 18px;margin-top:18px}
+.gcp{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;max-width:84px}
+.gcp .av{width:58px;height:58px}.gcp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:84px}
+.gcp.wait .av{opacity:.45}.gcp small{font-size:10px;opacity:.75}
+form.comp .stampopen{width:38px}
+.bub.stampb{background:none!important;padding:0;width:136px;height:128px;border-radius:0!important}
+.bub.stampb svg,.stpick svg{width:100%;height:100%;display:block}
+.stgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;margin:8px 0;max-height:min(52vh,420px);overflow:auto}
+.stpick{border:0;background:var(--soft);border-radius:16px;aspect-ratio:1;padding:4px;cursor:pointer}
+.stpick:active{transform:scale(.94)}
 .sndrow{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px}.sndrow>span{width:4.5em;flex:none}
 .sndrow select{flex:1;min-width:0;font:inherit;padding:8px;border-radius:10px;border:1px solid var(--line,#ddd);background:var(--card,#fff);color:inherit}
 .sndrow .sndplay{flex:none;width:38px;height:38px;border-radius:50%;font-size:13px}
@@ -100,7 +116,7 @@ button.pill{border:0;font-family:inherit}
 .fwdlist{max-height:min(46vh,360px);overflow:auto;margin:6px 0;display:grid;gap:2px}
 .fwdrow{display:flex;align-items:center;gap:10px;padding:6px 4px;border-radius:10px;cursor:pointer;font-size:14px}
 .fwdrow[hidden]{display:none}
-.fwdrow input{width:20px;height:20px;accent-color:#06c755;flex:none}
+.fwdrow input{width:20px;height:20px;accent-color:#d9703f;flex:none}
 .fwdrow small{color:var(--sub,#888);margin-left:4px}
 .bub.flash{box-shadow:0 0 0 4px #ffd54a}
 .quote{display:block;border:0;border-left:3px solid rgba(0,0,0,.3);background:rgba(255,255,255,.55);color:#22313f;text-align:left;font-size:12px;line-height:1.35;padding:4px 10px;border-radius:10px;margin-bottom:3px;max-width:100%;min-height:36px}
@@ -317,7 +333,7 @@ html.fit .nav,html.fit form.comp{padding-bottom:calc(env(safe-area-inset-bottom)
 html.fit .lgwrap{padding-bottom:calc(env(safe-area-inset-bottom) + 20px)}
 html.fit .lgwrap>*{max-width:480px;margin-left:auto;margin-right:auto}
 html.fit .sheet .card{max-width:560px;margin:0 auto}
-/* パソコンなど横に広い画面：トークを開いたら、左の約4分の1にトーク一覧を出す */
+/* パソコンなど横に広い画面：チャットを開いたら、左の約4分の1にチャット一覧を出す */
 .phone.split .screen{display:grid;grid-template-columns:minmax(240px,25%) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
 .phone.split .screen>.view[id^=list]{grid-column:1;grid-row:1;border-right:1px solid var(--line)}
 .phone.split .screen>.nav{grid-column:1;grid-row:2;border-right:1px solid var(--line)}
@@ -345,15 +361,15 @@ a.btnlink{flex:1 1 120px;display:grid;place-items:center;min-height:44px;border-
 .hidelist .av{flex:none}
 
 /* ---------- ストーリー ---------- */
-.ring{display:inline-grid;place-items:center;padding:5px;border-radius:50%;background:#06c755;flex:none}
+.ring{display:inline-grid;place-items:center;padding:5px;border-radius:50%;background:#d9703f;flex:none}
 @keyframes slideL{from{transform:translateX(36px);opacity:.4}to{transform:none;opacity:1}}
 @keyframes slideR{from{transform:translateX(-36px);opacity:.4}to{transform:none;opacity:1}}
 .view.slide-l{animation:slideL .2s ease-out}.view.slide-r{animation:slideR .2s ease-out}
 @media (prefers-reduced-motion:reduce){.view.slide-l,.view.slide-r{animation:none}}
 .ring>.av{box-shadow:0 0 0 2px var(--screen)}
-.av.ringed{box-shadow:0 0 0 2px var(--screen),0 0 0 5px #06c755;margin:9px}
+.av.ringed{box-shadow:0 0 0 2px var(--screen),0 0 0 5px #d9703f;margin:9px}
 .av.ringed.seen{box-shadow:0 0 0 2px var(--screen),0 0 0 5px light-dark(#b9bfc6,#5a6067)}
-.hcard .av.ringed{box-shadow:0 0 0 2.5px var(--soft),0 0 0 7px #06c755;margin:11px}
+.hcard .av.ringed{box-shadow:0 0 0 2.5px var(--soft),0 0 0 7px #d9703f;margin:11px}
 .hcard .av.ringed.seen{box-shadow:0 0 0 2.5px var(--soft),0 0 0 7px light-dark(#b9bfc6,#5a6067)}
 .ring.seen{background:light-dark(#b9bfc6,#5a6067)}
 .meav{border:0;background:none;padding:0;border-radius:50%;cursor:pointer;display:grid}
@@ -437,13 +453,13 @@ a.btnlink{flex:1 1 120px;display:grid;place-items:center;min-height:44px;border-
 .call-btns{display:flex;gap:44px;justify-content:center}
 .cbtn{display:flex;flex-direction:column;align-items:center;gap:8px;border:0;background:none;color:#fff;font:inherit;cursor:pointer}
 .cbtn>span{display:grid;place-items:center;width:68px;height:68px;border-radius:50%;background:rgba(255,255,255,.16);font-size:26px}
-.cbtn.red>span{background:#ff3b30}.cbtn.green>span{background:#06c755}.cbtn.on>span{background:#fff;color:#000}
+.cbtn.red>span{background:#ff3b30}.cbtn.green>span{background:#d9703f}.cbtn.on>span{background:#fff;color:#000}
 .cbtn small{font-size:13px;color:#ddd}
 .callq{display:flex;align-items:flex-end;gap:3px;margin:2px 0 0;font-size:12px;color:#cfe8d8}
 .callq i{display:block;width:4px;border-radius:1px;background:rgba(255,255,255,.25)}
 .callq i:nth-child(1){height:6px}.callq i:nth-child(2){height:10px}.callq i:nth-child(3){height:14px}
 .callq span{margin-left:6px}
-.callq.good i{background:#06c755}.callq.fair i:nth-child(-n+2){background:#ffcc00}.callq.poor i:nth-child(1){background:#ff3b30}
+.callq.good i{background:#d9703f}.callq.fair i:nth-child(-n+2){background:#ffcc00}.callq.poor i:nth-child(1){background:#ff3b30}
 .call-note{font-size:12px;color:#9fb8a8;margin:0 0 4vh}
 .bub.callbub{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .bub.callbub .cico{font-size:18px}
@@ -555,13 +571,44 @@ mark{background:#ffe066;color:#000;border-radius:3px;padding:0 1px}
 .bub.fileb.gone{opacity:.75;cursor:default}
 .instbanner{background:light-dark(#eaf8ef,#16301f);border-color:light-dark(#bfe8cd,#2d5a3c)}
 .instbanner svg{width:16px;height:16px;vertical-align:-3px;margin-right:4px;color:var(--accent)}
+
+/* ===== デザイン「ゆうぐれ」：あんず色とクリーム色（LINEに似ないよう、色・吹き出し・アイコンの形・メニューを独自に） ===== */
+:root{--bg:light-dark(#f4ece2,#120e0b);--ink:light-dark(#3d2a1f,#f3e9df);--sub:light-dark(#8a7262,#b8a595);
+--talk:light-dark(#fbf4ea,#1f1813);--mine:#e8875b;--theirs:light-dark(#ffffff,#382c24);--screen:light-dark(#fffcf8,#1a1410);
+--soft:light-dark(#f7ede2,#2b221c);--line:light-dark(#efe2d4,#3a2f27);--accent:#d9703f;--bezel:light-dark(#2b211b,#000)}
+body{font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN",system-ui,sans-serif}
+/* 2. 吹き出し：しっぽなし。相手は左下、自分は右下の角だけ小さく */
+.bub{color:var(--ink)}
+.m.theirs .bub{border-radius:18px 18px 18px 6px}
+.m.mine .bub{border-radius:18px 18px 6px 18px;color:#fff}
+.m.mine .bub .ment{color:#fff;text-decoration:underline}
+.m.mine .bub.mediab,.m.theirs .bub.mediab{border-radius:18px}
+/* 3. アイコン：角の丸い四角 */
+.av,.ring,.meav,.nic,.cl span{border-radius:32%}
+.av.call-av{border-radius:34%}
+/* 4. 下のメニュー：浮いた丸いバー */
+.nav{margin:0 12px 12px;border:0;border-radius:999px;background:light-dark(#ffffff,#2b221c);box-shadow:0 6px 22px -6px rgba(120,64,30,.35);padding-bottom:0}
+.nav button{min-height:54px}
+.nav button[aria-current=page] svg{background:light-dark(#fbe3d4,#4a2e20);border-radius:999px;padding:3px 12px;box-sizing:content-box}
+.phone.split .screen>.nav{border-right:0;margin:0 10px 10px}
+/* 1. ロゴ */
+.lglogo{background:#d9703f;border-radius:30%;width:72px;height:72px}
+.lglogo svg.yrmark{width:72px;height:72px}
+.login{background:linear-gradient(180deg,light-dark(#fde9dc,#2a1a10),var(--screen) 45%)}
+.lgtabs{background:light-dark(#f3e6da,#2c221b)}
+.newcard{background:light-dark(#fff3ea,#2a1c13)}
+.readbar{background:light-dark(#fdeee4,#33241a)}
+.rchip.on{background:light-dark(#fdeee4,#3a2618)}
+.instbanner{background:light-dark(#fdeee4,#2e1f15);border-color:light-dark(#f4cfb7,#5a3a26)}
+.b2.on{background:#fde6d8;color:#8a3d17}
+.callov{background:linear-gradient(160deg,#4a2a1a,#160e0a 70%)}
 </style>
 </head>
 <body>
 <header class="top">
   <div>
     <h1>ゆるり</h1>
-    <p class="note" id="intro">試用モードでは、2台のスマホに別々のアカウントでログインして試せます。メッセージは端末で暗号化され、データはこのブラウザに保存されます。吹き出しやトーク一覧の行を右クリック（スマホは長押し）でメニュー、トーク一覧の＋でグループ・掲示板の作成、ホームでプロフィール編集と友だち追加、お知らせで誕生日や友だち申請を確認できます。「サンプルの4人で試す」を押すと、会話の入ったサンプルを作れます。</p>
+    <p class="note" id="intro">試用モードでは、2台のスマホに別々のアカウントでログインして試せます。メッセージは端末で暗号化され、データはこのブラウザに保存されます。吹き出しやチャット一覧の行を右クリック（スマホは長押し）でメニュー、チャット一覧の＋でグループ・掲示板の作成、ホームでプロフィール編集と友だち追加、お知らせで誕生日や友だち申請を確認できます。「サンプルの4人で試す」を押すと、会話の入ったサンプルを作れます。</p>
   </div>
   <button class="reset" id="reset" type="button">データをすべて消す</button>
 </header>
@@ -572,6 +619,7 @@ mark{background:#ffe066;color:#000;border-radius:3px;padding:0 1px}
 <main class="phones" id="phones"></main>
 <div class="callov" id="callov" hidden role="dialog" aria-label="音声通話"></div>
 <audio id="callaudio" autoplay playsinline></audio>
+<div id="gaudio" hidden></div>
 <div class="boot" id="boot" role="status">読み込んでいます…</div>
 
 <script>
@@ -604,6 +652,7 @@ const ICON = {
   edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   unsend: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
   fwd: '<path d="M15 5l6 6-6 6"/><path d="M21 11H10a6 6 0 0 0-6 6v2"/>',
+  smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5q3.5 3 7 0"/><path d="M9 9.5v.5M15 9.5v.5"/>',
   del: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>',
   hist: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -693,7 +742,7 @@ async function createSamples() {
   S.rooms = [dm, camp, board];
   S.per.A.rpins.set(camp.id, now); // たろうは「週末キャンプ」をピン留めしている
   const M = S.msgs;
-  M.push(sysMsg(dm.id, 'たろうとはなこがトークを開始しました', yt));
+  M.push(sysMsg(dm.id, 'たろうとはなこがチャットを開始しました', yt));
   M.push(uMsg(dm.id, 'B', 'こんばんは！明日の打ち合わせって何時からだっけ？', yt + MIN, ['A']));
   const r10 = uMsg(dm.id, 'A', '10時からだよ。会議室Bで！', yt + 4 * MIN, ['B']); M.push(r10);
   M.push(uMsg(dm.id, 'B', '了解、ありがとう', yt + 5 * MIN, ['A'], { replyTo: r10.id }));
@@ -746,16 +795,19 @@ const unreadIn = (rid, u) => deliveredIn(rid).filter(m => m.ts > clearedAt(rid, 
   && !(isBlocked(u, m.sender) && (room(rid) || {}).type === 'dm'));
 const typersIn = (rid, u) => IDS.filter(x => x !== u && S.typing[x] === rid && !isBlocked(u, x));
 
+// 写真を設定していない人のアイコン：まるい人のシルエット（背景の色は本人がプロフィールで選んだ色）
+const SIL = '<svg class="sil" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="42" r="21"/><ellipse cx="50" cy="96" rx="32" ry="26"/></svg>';
+const SIL2 = '<svg class="sil" viewBox="0 0 100 100" aria-hidden="true"><circle cx="36" cy="44" r="14" opacity=".75"/><ellipse cx="36" cy="88" rx="22" ry="20" opacity=".75"/><circle cx="62" cy="40" r="17"/><ellipse cx="62" cy="94" rx="27" ry="24"/></svg>';
 function avHtml(u, cls = 'av', btn = false) {
   const p = usr(u);
   const st = p.img ? `background-color:${p.color};background-image:url(${p.img})` : `background:${p.color}`;
-  const inner = p.img ? '' : esc(p.name.slice(0, 1) || '?');
+  const inner = p.img ? '' : SIL;
   return btn ? `<button type="button" class="${cls}" style="${st}" data-prof="${u}" aria-label="${esc(p.name)}のプロフィール">${inner}</button>`
     : `<span class="${cls}" style="${st}">${inner}</span>`;
 }
 function roomAv(r, u, cls = 'av') {
   if (r.type === 'dm') return avHtml(partner(r, u), cls);
-  return `<span class="${cls}" style="background:${r.color}">${r.type === 'board' ? ic('mega') : esc(r.name.slice(0, 1))}</span>`;
+  return `<span class="${cls}" style="background:${r.color}">${r.type === 'board' ? ic('mega') : SIL2}</span>`;
 }
 function readLabel(m, r) {
   const n = [...m.readBy].filter(x => x !== m.sender && r.members.includes(x)).length;
@@ -808,7 +860,7 @@ function pinsFor(rid, u) {
   if (!S.per[u].autoPin) return [];
   const now = Date.now();
   return deliveredIn(rid).filter(m => m.ts > clearedAt(rid, u) && alive(m, u) && !S.per[u].pinHidden.has(m.id))
-    .filter(m => { const t = tx(m, u); return !(isCallText(t) || isFileText(t) || isPollText(t)); }) // 通話の記録・ファイル・アンケートは約束として扱わない
+    .filter(m => { const t = tx(m, u); return !(isCallText(t) || isFileText(t) || isPollText(t) || isStampText(t)); }) // 通話の記録・ファイル・アンケートは約束として扱わない
     .map(m => ({ m, p: pinOf(m, tx(m, u)) })).filter(x => x.p && x.p.at > now).sort((a, b) => a.p.at - b.p.at);
 }
 
@@ -816,8 +868,8 @@ function pinsFor(rid, u) {
 /* ---------- 暗号（Web Crypto API） ----------
    ・パスワード：PBKDF2-SHA256（60万回）で伸長。前半はログイン照合用（さらにSHA-256）、後半は秘密鍵を守る鍵
    ・各ユーザー：ECDH P-256 の鍵ペア。秘密鍵はパスワード由来の鍵で AES-GCM 暗号化して保存
-   ・各トーク：AES-GCM 256bit のトーク鍵。メンバーごとに ECDH で包んで（AES-KW）配る
-   ・各メッセージ：トーク鍵で AES-GCM 暗号化。トークIDとメッセージIDを追加認証データに含め、入れ替えを防ぐ */
+   ・各チャット：AES-GCM 256bit のチャット鍵。メンバーごとに ECDH で包んで（AES-KW）配る
+   ・各メッセージ：チャット鍵で AES-GCM 暗号化。チャットIDとメッセージIDを追加認証データに含め、入れ替えを防ぐ */
 const PBKDF2_ITER = 600000, KEEP_LOGIN = 30 * DAY, LOCK_AFTER = 5;
 const enc8 = new TextEncoder(), dec8 = new TextDecoder();
 const b64 = buf => { const a = new Uint8Array(buf); let s = ''; for (let k = 0; k < a.length; k++) s += String.fromCharCode(a[k]); return btoa(s); };
@@ -891,7 +943,7 @@ async function sendKey(r, u) {
 async function seal(key, text, ad) { const iv = rnd(12); return { iv: b64(iv), ct: b64(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: ad }, key, enc8.encode(text))) }; }
 async function openBox(key, box, ad) { return dec8.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv), additionalData: ad }, key, unb64(box.ct))); }
 
-/* ログイン中の端末だけが持つ情報（秘密鍵・トーク鍵・復号した本文）。ログアウトで消える */
+/* ログイン中の端末だけが持つ情報（秘密鍵・チャット鍵・復号した本文）。ログアウトで消える */
 const SESS = {};
 const tx = (m, u) => m.type === 'system' ? m.text : (SESS[u] && SESS[u].dec.get(m.id) || { text: '（復号中…）' }).text;
 const hx = (m, u, k) => ((SESS[u] && SESS[u].dec.get(m.id) || {}).hist || [])[k] ?? '（復号中…）';
@@ -968,7 +1020,7 @@ function failAuth(k) { const a = AUTH[k] || (AUTH[k] = { fails: 0, until: 0 }); 
 
 
 /* ---------- 端末内への保存（IndexedDB）----------
-   試用モード：アカウント・トーク・設定をまるごと保存（本文は暗号文のまま。鍵はパスワードで守られている）
+   試用モード：アカウント・チャット・設定をまるごと保存（本文は暗号文のまま。鍵はパスワードで守られている）
    サーバーモード：この端末だけの設定（ピン留め・非表示・削除など）を保存 */
 /* 同じアカウントの GitHub Pages のアプリは、すべて同じサイト（○○.github.io）として扱われ、保存場所を共有してしまう。
    ほかのアプリとぶつからないよう、置いてある場所（例：/talk-app-pwa/）ごとに保存の名前を分ける */
@@ -1086,7 +1138,7 @@ function applyBoot(d) {
   ensureUser(me); S.per[me].mutes = Object.fromEntries(d.rooms.filter(r => r.muted).map(r => [r.id, r.muted === 'forever' ? 'forever' : +r.muted]));
   LAST_READ = lastRead;
   const bootIds = new Set(d.messages.map(x => x.id)), pending = S.msgs.filter(m => m.pending && !bootIds.has(m.id));
-  // 各トークは新しい分だけ届く。前にさかのぼって読み込んだ古い分は残しておく
+  // 各チャットは新しい分だけ届く。前にさかのぼって読み込んだ古い分は残しておく
   const oldest = {}, count = {};
   for (const x of d.messages) { oldest[x.room] = Math.min(oldest[x.room] ?? Infinity, x.ts); count[x.room] = (count[x.room] || 0) + 1; }
   const keep = S.msgs.filter(m => !m.pending && !bootIds.has(m.id) && m.ts < (oldest[m.room] ?? -1) && lastRead[m.room]);
@@ -1108,7 +1160,7 @@ function rowToMsg(m) {
     mentions: m.mentions || [], scheduled: !!m.scheduled,
     readBy: new Set(Object.keys(lr).filter(x => x !== m.sender && lr[x] >= m.ts)) };
 }
-/* ---------- 長いトーク：古いメッセージは、さかのぼったときに100件ずつ読み込む ---------- */
+/* ---------- 長いチャット：古いメッセージは、さかのぼったときに100件ずつ読み込む ---------- */
 let LAST_READ = {}, PAGE = 0, BOOT_COUNT = {};
 const OLDER_DONE = new Set(), OLDER_BUSY = new Set(), OLDER_N = 100;
 const hasMore = rid => SERVER && PAGE > 0 && !OLDER_DONE.has(rid) && (BOOT_COUNT[rid] || 0) >= PAGE;
@@ -1140,7 +1192,7 @@ document.addEventListener('scroll', e => {
   const i = +lg.id.slice(3), rid = P[i] && P[i].room;
   if (rid && hasMore(rid)) loadOlder(i, rid);
 }, true);
-// 新しく届いたメッセージがあれば通知音を鳴らす（自分の送ったもの・見ているトーク・通知オフのトークは鳴らさない）
+// 新しく届いたメッセージがあれば通知音を鳴らす（自分の送ったもの・見ているチャット・通知オフのチャットは鳴らさない）
 let KNOWN = null;
 function checkArrivals() {
   const fresh = S.msgs.filter(m => !m.pending && m.type === 'user' && m.sender !== ME && !(KNOWN && KNOWN.has(m.id)));
@@ -1183,7 +1235,7 @@ function stopRealtime() {
   for (const ch of typingChans.values()) sb.removeChannel(ch);
   typingChans.clear();
 }
-// 入力中の表示：データベースを通さず、同じトークのメンバーにだけ短い合図を送る
+// 入力中の表示：データベースを通さず、同じチャットのメンバーにだけ短い合図を送る
 function syncTypingChannels() {
   const mine = new Set(S.rooms.map(r => r.id));
   for (const [rid, ch] of typingChans) if (!mine.has(rid)) { sb.removeChannel(ch); typingChans.delete(rid); }
@@ -1254,7 +1306,7 @@ async function deliver(m, fromQueue = false) {
     if (i >= 0) {
       toast(i, (was ? '送信待ちのメッセージを送れませんでした：' : '送信できませんでした：') + errText(e));
       const inp = $('in' + i), t = ((se && se.dec.get(m.id)) || {}).text || '';
-      if (!inp.value && t && !isFileText(t) && !isPollText(t) && !isCallText(t)) { inp.value = t; updateSend(i); }
+      if (!inp.value && t && !isFileText(t) && !isPollText(t) && !isCallText(t) && !isStampText(t)) { inp.value = t; updateSend(i); }
     }
     return 'err';
   } finally { m.sending = false; render(); }
@@ -1303,7 +1355,7 @@ setInterval(() => { if (navigator.onLine) flushOutbox(); }, 2000);
 
 /* ---------- 通知（アプリを閉じていても届く：Web Push）----------
    この端末の宛先をサーバーに登録しておき、メッセージを送ったらサーバー（notify）がほかのメンバーへ通知を送る。
-   メッセージ本文は暗号化されているので、通知には「誰から」「どのトーク」だけを出す。 */
+   メッセージ本文は暗号化されているので、通知には「誰から」「どのチャット」だけを出す。 */
 const unb64u = t => { t = String(t).replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; return unb64(t); };
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const touchDevice = () => matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -1392,7 +1444,7 @@ async function maybeAskPush(i) {
         <li>ホーム画面に増えた<b>「ゆるり」のアイコン</b>から開いてログインすると、通知をオンにする案内が出ます</li></ol>${later}`);
   } else if (st.can && !st.on && Notification.permission === 'default') {
     showSheet(i, `<h3>通知をオンにしますか？</h3>
-      <p>アプリを閉じていても、新しいメッセージが届いたときにお知らせします。通知には送った人とトーク名だけが表示され、メッセージの本文は表示されません。</p>
+      <p>アプリを閉じていても、新しいメッセージが届いたときにお知らせします。通知には送った人とチャット名だけが表示され、メッセージの本文は表示されません。</p>
       <p>このあと表示される確認で「許可」を選んでください。</p>${later}`);
   }
 }
@@ -1413,7 +1465,7 @@ async function renderPushBox(i) {
   if (!$('pushbox' + i)) return;
   box.innerHTML = !st.can ? `<p class="hint">${esc(st.msg)}</p>`
     : st.on ? '<p class="hint">この端末で通知を受け取っています。アプリを閉じていても、新しいメッセージが届くとお知らせします（本文は表示されません）。</p><div class="btnrow"><button type="button" data-do="pushoff">この端末の通知をオフにする</button></div>'
-    : '<p class="hint">オンにすると、アプリを閉じていても新しいメッセージをお知らせします。通知には送った人とトーク名だけが表示され、本文は表示されません。</p><div class="btnrow"><button type="button" class="primary" data-do="pushon">この端末で通知を受け取る</button></div>';
+    : '<p class="hint">オンにすると、アプリを閉じていても新しいメッセージをお知らせします。通知には送った人とチャット名だけが表示され、本文は表示されません。</p><div class="btnrow"><button type="button" class="primary" data-do="pushon">この端末で通知を受け取る</button></div>';
 }
 const sameKey = sub => {
   const k = sub.options && sub.options.applicationServerKey; if (!k) return true;
@@ -1468,8 +1520,8 @@ function notifyPush(id) {
   if (!PUSH) return;
   try { const r = sb.functions.invoke('notify', { body: { id }, headers: { apikey: CFG_KEY } }); if (r && r.catch) r.catch(() => {}); } catch (e) { /* 通知が送れなくてもメッセージは届いている */ }
 }
-// 通知をタップして開いたとき、そのトークを開く
-// 開くのを待っているトーク（通知から）と招待（URLから）。ログインとデータの読み込みが終わってから開く
+// 通知をタップして開いたとき、そのチャットを開く
+// 開くのを待っているチャット（通知から）と招待（URLから）。ログインとデータの読み込みが終わってから開く
 let pendingRoom = null, pendingInvite = null;
 try {
   const q = new URLSearchParams(location.search);
@@ -1505,9 +1557,9 @@ phones.innerHTML = [0, 1].map(i => `<section class="phone${i === 0 ? ' on' : ''}
     <div class="view login" id="login${i}" hidden>
       <div class="lgwrap">
         <div class="inst" id="inst${i}" hidden></div>
-        <div class="lglogo">${ic('lock')}</div>
+        <div class="lglogo"><svg viewBox="0 0 100 100" class="yrmark" aria-hidden="true"><g fill="#fff"><circle cx="32" cy="47" r="16"/><circle cx="50" cy="36" r="20"/><circle cx="68" cy="46" r="17"/><circle cx="42" cy="58" r="15"/><circle cx="60" cy="59" r="15"/><circle cx="24" cy="74" r="6"/><circle cx="16" cy="84" r="3.6"/></g><path d="M53.3 35.5 48.5 35.6C48.7 36.1 48.9 37.1 49 37.9L49.3 39.7C46.4 40.4 43.7 42.1 41.7 45C41.7 43.3 42.1 41.4 42.5 40.1C42.6 39.6 42.9 38.8 43.1 38.1L38.2 37.7C38.2 38.2 38.2 39 38.1 39.7C37.9 41.5 37.4 45.1 37.4 48.4C37.4 51.4 37.8 54.7 38.5 57L42.7 56.5C42.5 55.6 42.3 53.9 42.3 53.5C42.3 53 42.3 52.8 42.4 52.2C42.9 49.3 45.2 45 49.7 43.6C49.7 44.8 49.7 46 49.7 47.1C49.7 48.6 49.6 50.4 49.2 52.1C48 51.4 47.1 50.2 46.3 48.8L43.7 52C44.6 53.8 46 55.2 47.7 56.1C46.8 57.6 45.6 58.9 43.9 59.9L48.3 62.5C50.2 61 51.5 59.3 52.4 57.4H52.7C59.2 57.4 62.6 53.4 62.6 48.1C62.6 43.3 59.1 39.6 53.8 39.3C53.6 37.7 53.4 36.4 53.3 35.5ZM54.1 43.3C56.9 43.8 58 45.8 58 48.2C58 50.6 56.6 52.4 53.8 52.9C54.1 50.9 54.2 49 54.2 47.2C54.2 45.8 54.2 44.5 54.1 43.3Z" fill="#d9703f"/></svg></div>
         <h2 id="lgtitle${i}">${FIRST_VISIT ? 'ゆるりをはじめる' : 'ログイン'}</h2>
-        <p class="lgsub">メッセージは端末で暗号化され、トークのメンバーの端末でだけ読めます。</p>
+        <p class="lgsub">メッセージは端末で暗号化され、チャットのメンバーの端末でだけ読めます。</p>
         <div class="lgtabs" role="tablist" id="lgtabs${i}">
           <button type="button" role="tab" data-do="toreg" aria-selected="${FIRST_VISIT}">はじめての方<b>新規登録</b></button>
           <button type="button" role="tab" data-do="tologin" aria-selected="${!FIRST_VISIT}">アカウントをお持ちの方<b>ログイン</b></button>
@@ -1541,7 +1593,7 @@ phones.innerHTML = [0, 1].map(i => `<section class="phone${i === 0 ? ' on' : ''}
           <label class="fld">パスワード<input type="password" name="n1" autocomplete="new-password" required></label>
           <div class="meter"><i id="rgm${i}"></i></div><p class="hint" id="rgmt${i}">10文字以上で、英小文字・英大文字・数字・記号のうち3種類以上</p>
           <label class="fld">パスワード（確認）<input type="password" name="n2" autocomplete="new-password" required></label>
-          <p class="hint">パスワードを忘れたときは、登録のあとに表示される「復元コード」で元に戻せます。パスワードと復元コードの両方をなくすと、暗号化されたトークは誰にも（運営者にも）戻せません。</p>
+          <p class="hint">パスワードを忘れたときは、登録のあとに表示される「復元コード」で元に戻せます。パスワードと復元コードの両方をなくすと、暗号化されたチャットは誰にも（運営者にも）戻せません。</p>
           <p class="err" id="rgerr${i}" role="alert"></p>
           <p class="hint agree">「登録する」を押すと、<button type="button" class="linkbtn" data-legal="terms">利用規約</button>と<button type="button" class="linkbtn" data-legal="privacy">プライバシーポリシー</button>に同意したことになります。</p>
           <div class="btnrow"><button type="submit" class="primary" id="rgbtn${i}">登録する</button></div>
@@ -1569,18 +1621,18 @@ phones.innerHTML = [0, 1].map(i => `<section class="phone${i === 0 ? ' on' : ''}
       <div class="homebody" id="noticebody${i}"></div>
     </div>
     <div class="view" id="list${i}">
-      <div class="bar"><h2 style="padding-left:6px">トーク<small id="mename${i}"></small></h2>
+      <div class="bar"><h2 style="padding-left:6px">チャット<small id="mename${i}"></small></h2>
         <button class="ic" type="button" data-search="" aria-label="メッセージを検索">${ic('search')}</button>
-        <button class="ic" type="button" data-new="1" aria-label="グループ・掲示板・トークを作成">${ic('plus')}</button>
+        <button class="ic" type="button" data-new="1" aria-label="グループ・掲示板・チャットを作成">${ic('plus')}</button>
         <button class="ic" type="button" data-settings="1" aria-label="設定">${ic('gear')}</button></div>
       <div class="rows" id="rows${i}"></div>
     </div>
     <div class="view" id="talk${i}" hidden>
       <div class="bar">
-        <button class="ic back" type="button" data-back="1" aria-label="トーク一覧に戻る">‹<span class="backn" id="bn${i}"></span></button>
+        <button class="ic back" type="button" data-back="1" aria-label="チャット一覧に戻る">‹<span class="backn" id="bn${i}"></span></button>
         <span id="rav${i}"></span><h2 id="title${i}"></h2>
         <button class="ic" type="button" data-call="1" id="callbtn${i}" aria-label="音声通話" hidden>${ic('phone')}</button>
-        <button class="ic" type="button" data-info="1" aria-label="メンバー・トーク情報">${ic('people')}</button>
+        <button class="ic" type="button" data-info="1" aria-label="メンバー・チャット情報">${ic('people')}</button>
         <button class="ic" type="button" data-settings="1" aria-label="設定">${ic('gear')}</button>
       </div>
       <div class="pins" id="pins${i}" aria-label="ピン留めされた約束"></div>
@@ -1588,6 +1640,7 @@ phones.innerHTML = [0, 1].map(i => `<section class="phone${i === 0 ? ' on' : ''}
       <div class="typing" id="typing${i}"></div>
       <div class="strip readbar" id="readbar${i}" hidden></div>
       <div class="strip lock" id="lock${i}" hidden></div>
+      <div class="strip gcbar" id="gcbar${i}" hidden></div>
       <div class="strip" id="replybar${i}"></div>
       <div class="strip" id="editbar${i}" hidden><span style="flex:1">メッセージを編集中</span><button type="button" class="plain" data-cancel="1">キャンセル</button></div>
       <div class="mentlist" id="ment${i}" hidden role="listbox" aria-label="メンションする人"></div>
@@ -1595,12 +1648,13 @@ phones.innerHTML = [0, 1].map(i => `<section class="phone${i === 0 ? ' on' : ''}
         <button type="button" class="ic plusb" data-attach="1" aria-label="写真・ファイル・アンケート・予約送信を送る">${ic('plus')}</button>
         <button type="button" class="nr" id="nr${i}" aria-pressed="false" title="相手に返信がいらないことを伝えます">返信<br>不要</button>
         <textarea id="in${i}" rows="1" autocomplete="off" placeholder="メッセージを入力" aria-label="メッセージ" enterkeyhint="enter"></textarea>
+        <button type="button" class="ic stampopen" data-stamps="1" aria-label="スタンプ「ゆるくも」を送る">${ic('smile')}</button>
         <button type="submit" class="send" id="send${i}" disabled>送信</button>
       </form>
     </div>
     <nav class="nav" id="nav${i}" aria-label="メインメニュー">
       <button type="button" data-tabto="home">${ic('home')}<span>ホーム</span><i id="hb${i}"></i></button>
-      <button type="button" data-tabto="talk">${ic('chat')}<span>トーク</span><i id="tb${i}"></i></button>
+      <button type="button" data-tabto="talk">${ic('chat')}<span>チャット</span><i id="tb${i}"></i></button>
       <button type="button" data-tabto="notice">${ic('bell')}<span>お知らせ</span><i id="nb${i}"></i></button>
     </nav>
     <div class="sheet" id="sheet${i}" hidden><div class="card" id="card${i}"></div></div>
@@ -1642,11 +1696,11 @@ function renderList(i) {
     const kind = r.type === 'group' ? `グループ・${r.members.length}人` : r.type === 'board' ? `掲示板・${r.members.length}人` : '';
     const pinned = per.rpins.has(r.id);
     const head = pinned && !shownPin ? (shownPin = true, '<div class="sec pinsec">' + ic('pin') + 'ピン留め中</div>')
-      : !pinned && shownPin && !shownRest ? (shownRest = true, '<div class="sec">すべてのトーク</div>') : '';
+      : !pinned && shownPin && !shownRest ? (shownRest = true, '<div class="sec">すべてのチャット</div>') : '';
     return `${head}<button class="row${pinned ? ' pinned' : ''}" type="button" data-open="${esc(r.id)}" data-rm="${esc(r.id)}" aria-label="${pinned ? 'ピン留め中：' : ''}${esc(roomName(r, u))}">${roomAv(r, u)}
       <span class="t"><b>${pinned ? `<span class="pinic">${ic('pin')}</span>` : ''}${esc(roomName(r, u))}${kind ? `<small>${kind}</small>` : ''}${muteState(u, r.id) ? `<span class="muteic" aria-label="通知オフ">${ic('bellOff')}</span>` : ''}</b><span class="pv">${unreadIn(r.id, u).some(m => (m.mentions || []).includes(u)) ? '<span class="mtag">@あなた</span>' : ''}${esc(ts.length ? typingText(r, ts) : preview(last, u, r))}</span></span>
       <span class="r">${last ? hm(last.ts) : ''}${n ? `<br><span class="badge">${n}</span>` : ''}</span></button>`;
-  }).join('') || '<p class="note" style="padding:16px">トークはまだありません。＋から作成できます。</p>') + (per.hidden.size ? `<p class="note" style="padding:12px 16px">非表示のトークが${per.hidden.size}件あります（設定から再表示できます）</p>` : '');
+  }).join('') || '<p class="note" style="padding:16px">チャットはまだありません。＋から作成できます。</p>') + (per.hidden.size ? `<p class="note" style="padding:12px 16px">非表示のチャットが${per.hidden.size}件あります（設定から再表示できます）</p>` : '');
 }
 
 function quoteParts(u, id) {
@@ -1683,7 +1737,7 @@ function renderLog(i, r) {
     html += `<div class="m ${mine ? 'mine' : 'theirs'}">${mine ? '' : avHtml(m.sender, 'av', true)}
       <div class="col">${mine ? '' : `<div class="name">${esc(uname(m.sender))}</div>`}
         ${m.replyTo ? quoteHtml(u, m.replyTo) : ''}
-        ${isFileText(tx(m, u)) ? fileBubble(i, m, u, mine) : isPollText(tx(m, u)) ? pollBubble(i, m, u, r) : isCallText(tx(m, u)) ? `<button type="button" class="bub callbub" data-m="${m.id}" id="b${i}-${m.id}"><span class="cico">📞</span>${esc(callLabel(tx(m, u), mine))}<small>${r.type === 'dm' && SERVER && !tx(m, u).startsWith(CALL_MARK + 'ring') ? 'かけ直す' : ''}</small></button>`
+        ${isStampText(tx(m, u)) ? `<button type="button" class="bub stampb${m.pending ? ' pend' : ''}" data-m="${m.id}" id="b${i}-${m.id}" aria-label="スタンプ：${esc(stampOf(tx(m, u)).label)}">${stampSvg(stampOf(tx(m, u)))}</button>` : isFileText(tx(m, u)) ? fileBubble(i, m, u, mine) : isPollText(tx(m, u)) ? pollBubble(i, m, u, r) : isCallText(tx(m, u)) ? `<button type="button" class="bub callbub" data-m="${m.id}" id="b${i}-${m.id}"><span class="cico">📞</span>${esc(callLabel(tx(m, u), mine))}<small>${r.type === 'dm' && SERVER && !tx(m, u).startsWith(CALL_MARK + 'ring') ? 'かけ直す' : r.type === 'group' && tx(m, u).startsWith(CALL_MARK + 'gstart') && liveOf(r.id) && !(CALL && CALL.rid === r.id) && isLatestGstart(r.id, m, u) ? '参加する' : ''}</small></button>`
           : `<button type="button" class="bub${m.pending ? ' pend' : ''}${(m.mentions || []).includes(u) ? ' tome' : ''}" data-m="${m.id}" id="b${i}-${m.id}">${mentionHtml(tx(m, u), r, u)}</button>`}
         ${subs ? `<div class="subs">${subs}</div>` : ''}</div>
       <div class="meta">${meta}</div></div>`;
@@ -1696,7 +1750,8 @@ function renderTalk(i, r) {
   const p = P[i], u = p.user, per = S.per[u], ts = typersIn(r.id, u);
   $('rav' + i).innerHTML = r.type === 'dm' ? avHtml(partner(r, u), 'av sm', true) : roomAv(r, u, 'av sm');
   const blk = r.type === 'dm' && isBlocked(u, partner(r, u));
-  $('callbtn' + i).hidden = r.type !== 'dm' || blk;
+  $('callbtn' + i).hidden = r.type === 'board' || blk;
+  renderGcBar(i, r);
   const sub = ts.length ? (r.type === 'dm' ? '入力中・・・' : names(ts) + 'が入力中・・・')
     : r.type === 'group' ? `グループ・メンバー${r.members.length}人` : r.type === 'board' ? `掲示板・メンバー${r.members.length}人`
     : !per.autoRead ? '既読を自動で付けない設定' : bdayToday(partner(r, u)) ? '今日が誕生日です' : S.users[partner(r, u)].bio;
@@ -1744,10 +1799,10 @@ function render() {
     document.querySelectorAll(`#nav${i} [aria-current]`).forEach(b => b.setAttribute('aria-current', 'page'));
     const unread = S.rooms.filter(x => x.members.includes(p.user)).reduce((n, x) => n + unreadIn(x.id, p.user).length, 0);
     $('hb' + i).textContent = ''; $('tb' + i).textContent = unread || '';
-    // トークを開いているときは、ほかのトークの未読の数を戻る矢印の横に出す
+    // チャットを開いているときは、ほかのチャットの未読の数を戻る矢印の横に出す
     const other = r ? unread - unreadIn(r.id, p.user).length : 0;
     $('bn' + i).textContent = other > 99 ? '99+' : other > 0 ? String(other) : '';
-    $('bn' + i).closest('.back').setAttribute('aria-label', other > 0 ? `トーク一覧に戻る（未読${other}件）` : 'トーク一覧に戻る');
+    $('bn' + i).closest('.back').setAttribute('aria-label', other > 0 ? `チャット一覧に戻る（未読${other}件）` : 'チャット一覧に戻る');
     if (i === 0) setIconBadge(p.user ? unread : 0);
     const lg = $('log' + i); if (logRO && !lg.dataset.ro) { logRO.observe(lg); lg.dataset.ro = '1'; }
     if (r) renderTalk(i, r); else if (home) renderHome(i); else if (notice) renderNotice(i); else renderList(i);
@@ -1867,7 +1922,7 @@ function openMenu(i, id) {
     if (!post) notes.push('この掲示板では発言できないため、リプライできません');
     if (m.sender === u) {
       const rest = EDIT_LIMIT - (Date.now() - m.ts);
-      const special = isCallText(tx(m, u)) || isFileText(tx(m, u)) || isPollText(tx(m, u));
+      const special = isCallText(tx(m, u)) || isFileText(tx(m, u)) || isPollText(tx(m, u)) || isStampText(tx(m, u));
       T.push(tile('edit', '編集', 'edit', { off: rest <= 0 || !post || special }));
       notes.push(rest > 0 ? `編集はあと${Math.max(1, Math.ceil(rest / MIN))}分できます` : '送信から30分を過ぎたため編集できません');
       T.push(tile('askunsend', '送信取消', 'unsend', { danger: true }));
@@ -1900,17 +1955,17 @@ function openHistory(i, id) {
   const m = msgOf(id), u = P[i].user; if (!m) return;
   const items = m.history.map((h, k) => `<li><small>${k === 0 ? '元の文面' : '編集 ' + k}・${dayLabel(h.ts)} ${hm(h.ts)}</small><div>${esc(hx(m, u, k))}</div></li>`).join('')
     + `<li class="now"><small>現在の文面・${dayLabel(m.editedAt)} ${hm(m.editedAt)}に編集</small><div>${esc(tx(m, u))}</div></li>`;
-  showSheet(i, `<h3>編集履歴</h3><p>トークのメンバー全員が見られます。</p><ol class="hist">${items}</ol>${closeBtn}`);
+  showSheet(i, `<h3>編集履歴</h3><p>チャットのメンバー全員が見られます。</p><ol class="hist">${items}</ol>${closeBtn}`);
 }
 function openSettings(i) {
   const u = P[i].user, s = S.per[u];
   if (SERVER) setTimeout(() => renderPushBox(i), 0);
   showSheet(i, `<h3>${esc(uname(u))}の設定</h3>
-    <label class="sw"><span>既読を自動で付ける<small>オフにすると、トークを開いても既読が付きません。「既読を付ける」を押したときだけ付きます。</small></span><input type="checkbox" data-set="autoRead"${s.autoRead ? ' checked' : ''}></label>
+    <label class="sw"><span>既読を自動で付ける<small>オフにすると、チャットを開いても既読が付きません。「既読を付ける」を押したときだけ付きます。</small></span><input type="checkbox" data-set="autoRead"${s.autoRead ? ' checked' : ''}></label>
     ${touchDevice() ? '' : `<label class="sw"><span>Enterキーで送信する<small>オン：Enterで送信、Shift＋Enterで改行。<br>オフ：Enterで改行、Shift＋Enterで送信。<br>スマホ・タブレットでは、キーボードの改行キーは改行になり、送信ボタンで送ります。</small></span><input type="checkbox" data-set="enterSend"${s.enterSend !== false ? ' checked' : ''}></label>`}
-    <label class="sw"><span>約束を自動でピン留めする<small>日時を含むメッセージを、トーク上部に予定として表示します。過ぎた予定は自動で消えます。</small></span><input type="checkbox" data-set="autoPin"${s.autoPin ? ' checked' : ''}></label>
+    <label class="sw"><span>約束を自動でピン留めする<small>日時を含むメッセージを、チャット上部に予定として表示します。過ぎた予定は自動で消えます。</small></span><input type="checkbox" data-set="autoPin"${s.autoPin ? ' checked' : ''}></label>
     ${s.pinHidden.size ? `<div class="btnrow"><button type="button" data-do="restorepins">外したピンを戻す（${s.pinHidden.size}件）</button></div>` : ''}
-    ${s.hidden.size ? `<h4>非表示のトーク</h4><ul class="hidelist">${[...s.hidden.keys()].map(rid => room(rid)).filter(Boolean).map(r => `<li>${roomAv(r, u, 'av sm')}<span>${esc(roomName(r, u))}</span><button type="button" class="mini" data-unhide="${esc(r.id)}">再表示</button></li>`).join('')}</ul>` : ''}
+    ${s.hidden.size ? `<h4>非表示のチャット</h4><ul class="hidelist">${[...s.hidden.keys()].map(rid => room(rid)).filter(Boolean).map(r => `<li>${roomAv(r, u, 'av sm')}<span>${esc(roomName(r, u))}</span><button type="button" class="mini" data-unhide="${esc(r.id)}">再表示</button></li>`).join('')}</ul>` : ''}
     <h4>音</h4>${soundRows(u)}
     ${SERVER ? `<h4>通知</h4><div id="pushbox${i}"><p class="hint">確認しています…</p></div>` : ''}
     <h4>セキュリティ</h4>
@@ -1929,7 +1984,7 @@ function soundRows(u) {
   return row('ring', '着信音') + row('back', '発信音') + row('notif', '通知音')
     + '<p class="hint">通知音は、アプリを開いているときに新しいメッセージが届くと鳴ります。アプリを閉じているときの通知の音は、端末の設定の音になります（アプリからは変えられません）。</p>';
 }
-/* プロフィール：自分なら編集、他人なら表示＋トーク開始 */
+/* プロフィール：自分なら編集、他人なら表示＋チャット開始 */
 function openProfile(i, who) {
   const u = P[i].user;
   if (who === u) return openMyProfile(i);
@@ -1938,7 +1993,7 @@ function openProfile(i, who) {
     <div class="pbig">${avHtml(who)}<h3>${esc(p.name)}</h3><p>${esc(p.bio || 'ひとことは未設定です')}</p><p>ID：${esc(p.uid)}</p>${bdayText(who, true) ? `<p>誕生日：${bdayText(who, true)}${daysToBday(who) === 0 ? '（今日）' : ''}</p>` : ''}
       ${bl ? '<p class="blocknote">ブロック中</p>' : ''}</div>
     <div class="pacts">
-      <button type="button" data-dm="${who}">${ic('chat')}<span>トーク</span></button>
+      <button type="button" data-dm="${who}">${ic('chat')}<span>チャット</span></button>
       <button type="button" data-pcall="${who}"${bl ? ' disabled' : ''}>${ic('phone')}<span>通話</span></button>
       ${storiesOf(u, who).length && !bl ? `<button type="button" data-stopen="${who}">${ic('image')}<span>ストーリー</span></button>` : ''}
       ${visibleBday(who) && !bl ? `<button type="button" data-bcview="${who}">${ic('gift')}<span>バースデー<br>カード</span></button>` : ''}
@@ -2127,7 +2182,7 @@ function previewProfile(i) {
   const u = P[i].user, img = P[i].draftImg === undefined ? S.users[u].img : P[i].draftImg;
   const color = f.elements.color.value, name = f.elements.name.value.trim() || '?';
   const st = img ? `background-color:${color};background-image:url(${img})` : `background:${color}`;
-  $('pv' + i).innerHTML = `<span class="av" style="${st}">${img ? '' : esc(name.slice(0, 1))}</span>`;
+  $('pv' + i).innerHTML = `<span class="av" style="${st}">${img ? '' : SIL}</span>`;
 }
 function loadImg(file, cb) {
   const fr = new FileReader();
@@ -2146,17 +2201,17 @@ function loadImg(file, cb) {
   fr.readAsDataURL(file);
 }
 
-/* 新規作成：1対1トーク／グループ／掲示板 */
+/* 新規作成：1対1チャット／グループ／掲示板 */
 function openCreate(i) {
   const u = P[i].user, others = IDS.filter(x => x !== u && isFriend(u, x));
-  if (!others.length) return showSheet(i, `<h3>新規作成</h3><p>トークやグループを作るには、先にホームの「友だち追加」から友だちを追加してください。</p>${closeBtn}`);
+  if (!others.length) return showSheet(i, `<h3>新規作成</h3><p>チャットやグループを作るには、先にホームの「友だち追加」から友だちを追加してください。</p>${closeBtn}`);
   const pick = (name, type) => others.map(x => `<label class="chk">${avHtml(x, 'av sm')}<span class="n">${esc(uname(x))}</span><input type="${type}" name="${name}" value="${x}"></label>`).join('');
   showSheet(i, `<form class="cform" data-i="${i}" data-type="group"><h3>新規作成</h3>
     <div class="seg" role="radiogroup" aria-label="種類">
-      <label><input type="radio" name="type" value="dm"><span>1対1トーク</span></label>
+      <label><input type="radio" name="type" value="dm"><span>1対1チャット</span></label>
       <label><input type="radio" name="type" value="group" checked><span>グループ</span></label>
       <label><input type="radio" name="type" value="board"><span>掲示板</span></label></div>
-    <p class="nodm only-board">掲示板は、作成したあなたと指定した人だけが発言できるトークです。ほかのメンバーは読むことだけできます。</p>
+    <p class="nodm only-board">掲示板は、作成したあなたと指定した人だけが発言できるチャットです。ほかのメンバーは読むことだけできます。</p>
     <label class="fld nodm">名前（20文字まで）<input type="text" name="name" maxlength="20" placeholder="例：週末キャンプ"></label>
     <div class="fld only-dm">相手を選ぶ${pick('to', 'radio')}</div>
     <div class="fld nodm">メンバー${pick('mem', 'checkbox')}</div>
@@ -2210,13 +2265,13 @@ async function startDm(i, to) {
     SESS[u].roomKeys.set(id + '#0', await newRoomKey(r));
     if (room(id)) return startDm(i, to);
     S.rooms.push(r);
-    S.msgs.push(sysMsg(id, `${uname(u)}と${uname(to)}がトークを開始しました`, Date.now()));
+    S.msgs.push(sysMsg(id, `${uname(u)}と${uname(to)}がチャットを開始しました`, Date.now()));
   }
   closeSheet(i); openRoom(i, id);
 }
 
-/* トーク情報：メンバー一覧、掲示板の発言できる人、招待 */
-const kindOf = r => r.type === 'group' ? 'グループ' : r.type === 'board' ? '掲示板' : '1対1トーク';
+/* チャット情報：メンバー一覧、掲示板の発言できる人、招待 */
+const kindOf = r => r.type === 'group' ? 'グループ' : r.type === 'board' ? '掲示板' : '1対1チャット';
 const canRename = (r, u) => r.type !== 'dm' && (r.owner === u || (r.editors || []).includes(u));
 function openInfo(i) {
   const u = P[i].user, r = room(P[i].room); if (!r) return;
@@ -2246,7 +2301,7 @@ function openInfo(i) {
     : `<p>${kind}名を変更できるのは ${esc(names([r.owner, ...r.editors]))} です。</p>`;
   const note = isOwner ? `メンバーごとに${r.type === 'board' ? '「発言できる」「名前を変更できる」' : '「名前を変更できる」'}を指定できます。` : r.type === 'board' ? '発言できる人は作成者が決めます。' : '';
   showSheet(i, `<h3>${esc(roomName(r, u))}</h3><p>${kind}・メンバー${r.members.length}人。${note}</p>${rename}
-    <label class="sbar">${ic('search')}<input type="search" class="srch" id="srch${i}" data-rid="${r.id}" placeholder="トーク内を検索" aria-label="トーク内を検索" enterkeyhint="search"></label>
+    <label class="sbar">${ic('search')}<input type="search" class="srch" id="srch${i}" data-rid="${r.id}" placeholder="チャット内を検索" aria-label="チャット内を検索" enterkeyhint="search"></label>
     <div class="sres" id="sres${i}" aria-live="polite"></div>
     ${muteSection(i, r)}
     <ul class="mlist">${li}</ul>${banned}${invite}
@@ -2363,7 +2418,7 @@ function renderHome(i) {
     ${reqs.length ? `<h4>あなたを友だちに追加した人</h4>${reqs.map(x => `<div class="frow">${avHtml(x, 'av', true)}<span class="n">${esc(uname(x))}<small>友だちに追加しますか？</small></span><button type="button" class="mini primary" data-addfr="${x}">追加</button><button type="button" class="mini" data-rmreq="${x}">削除</button></div>`).join('')}` : ''}
     ${(() => {
       const soon = fr.filter(visibleBday).map(x => ({ x, n: daysToBday(x) })).filter(o => o.n <= 7).sort((a, b) => a.n - b.n);
-      return soon.length ? `<h4>誕生日が近い友だち</h4>${soon.map(({ x, n }) => `<div class="frow">${avHtml(x, 'av', true)}<span class="n">${esc(uname(x))}<small>${n === 0 ? '今日が誕生日です' : n === 1 ? '明日が誕生日です' : `${n}日後が誕生日です`}（${bdayText(x, true)}）</small></span><button type="button" class="mini${n === 0 ? ' primary' : ''}" data-dm="${x}">${n === 0 ? 'お祝いする' : 'トーク'}</button></div>`).join('')}` : '';
+      return soon.length ? `<h4>誕生日が近い友だち</h4>${soon.map(({ x, n }) => `<div class="frow">${avHtml(x, 'av', true)}<span class="n">${esc(uname(x))}<small>${n === 0 ? '今日が誕生日です' : n === 1 ? '明日が誕生日です' : `${n}日後が誕生日です`}（${bdayText(x, true)}）</small></span><button type="button" class="mini${n === 0 ? ' primary' : ''}" data-dm="${x}">${n === 0 ? 'お祝いする' : 'チャット'}</button></div>`).join('')}` : '';
     })()}
     <h4>友だち ${fr.length}</h4>
     ${fr.map(x => `<button type="button" class="frow" data-prof="${x}">${ringAv(u, x, avHtml(x))}<span class="n">${esc(uname(x))}<small>${bdayToday(x) ? '今日が誕生日です' : esc(S.users[x].bio || '')}</small></span>${bdayToday(x) ? CAKE : ''}</button>`).join('') || '<p class="empty">まだ友だちがいません。「友だち追加」から追加できます。</p>'}`;
@@ -2404,7 +2459,7 @@ function showFound(i, x, msg) {
   if (!x) { el.innerHTML = `<p class="err">${esc(msg || '該当するユーザーが見つかりませんでした')}</p>`; return; }
   el.dataset.found = x;
   const act = x === u ? '<span class="b2">あなたのアカウントです</span>'
-    : isFriend(u, x) ? `<span class="b2 on">友だち</span><button type="button" class="mini" data-dm="${x}">トーク</button>`
+    : isFriend(u, x) ? `<span class="b2 on">友だち</span><button type="button" class="mini" data-dm="${x}">チャット</button>`
     : `<button type="button" class="mini primary" data-addfr="${x}">追加</button>`;
   el.innerHTML = `<div class="frow found">${avHtml(x)}<span class="n">${esc(uname(x))}<small>ID：${esc(S.users[x].uid)}</small></span>${act}</div>`;
 }
@@ -2437,10 +2492,10 @@ function renderNotice(i) {
     const nm = esc(uname(n.who));
     let text = '', act = '';
     if (n.type === 'request') { text = `<b>${nm}</b>から友だち申請がされました`; act = `<div class="nact"><button type="button" class="mini primary" data-addfr="${n.who}">追加</button><button type="button" class="mini" data-rmreq="${n.who}">削除</button></div>`; }
-    else if (n.type === 'bday') { text = `今日は<b>${nm}</b>さんの誕生日です`; act = `<div class="nact"><button type="button" class="mini primary" data-bcwrite="${n.who}">カードを書く</button><button type="button" class="mini" data-dm="${n.who}">トーク</button></div>`; }
+    else if (n.type === 'bday') { text = `今日は<b>${nm}</b>さんの誕生日です`; act = `<div class="nact"><button type="button" class="mini primary" data-bcwrite="${n.who}">カードを書く</button><button type="button" class="mini" data-dm="${n.who}">チャット</button></div>`; }
     else if (n.type === 'bdaysoon') { text = `明日は<b>${nm}</b>さんの誕生日です。バースデーカードを書いてみませんか？`; act = `<div class="nact"><button type="button" class="mini primary" data-bcwrite="${n.who}">カードを書く</button></div>`; }
     else if (n.type === 'mybday') { text = '今日はあなたの誕生日です。おめでとうございます！友だちからのバースデーカードが届いています。'; act = `<div class="nact"><button type="button" class="mini primary" data-bcview="${u}">バースデーカードを見る</button></div>`; }
-    else if (n.type === 'friend') { text = `<b>${nm}</b>と友だちになりました`; act = `<div class="nact"><button type="button" class="mini" data-dm="${n.who}">トーク</button></div>`; }
+    else if (n.type === 'friend') { text = `<b>${nm}</b>と友だちになりました`; act = `<div class="nact"><button type="button" class="mini" data-dm="${n.who}">チャット</button></div>`; }
     const icon = n.type === 'bday' || n.type === 'mybday' || n.type === 'bdaysoon' ? `<span class="nic">${CAKE}</span>` : avHtml(n.who, 'av', true);
     return `<div class="nrow${n.read && n.type !== 'request' ? '' : ' new'}">${icon}<div class="nt"><p>${text}</p><small>${whenLabel(n.ts)}${n.type === 'request' ? '・追加か削除を選ぶまで残ります' : ''}</small>${act}</div></div>`;
   }).join('') || '<p class="empty">お知らせはありません。</p>';
@@ -2545,7 +2600,7 @@ function doAct(i, act) {
     if (m.upload) { dbDel('outfile:' + m.upload).catch(() => {}); }
     saveOutbox(); render();
     const t = tx(m, u), inp = $('in' + i);
-    if (!inp.value && t && !isFileText(t) && !isPollText(t) && !isCallText(t)) { inp.value = t; updateSend(i); }
+    if (!inp.value && t && !isFileText(t) && !isPollText(t) && !isCallText(t) && !isStampText(t)) { inp.value = t; updateSend(i); }
     return toast(i, '送信をやめました');
   }
   if (act === 'fwd') return openForward(i, m.id);
@@ -2553,7 +2608,7 @@ function doAct(i, act) {
   if (act === 'edit') { closeSheet(i); if (Date.now() - m.ts < EDIT_LIMIT) startEdit(i, m); return; }
   if (act === 'hist') return openHistory(i, m.id);
   if (act === 'askunsend') return confirmSheet(i, '送信を取り消しますか？メンバー全員の画面から消え、「送信取り消ししました」と表示されます。', 'unsend', '送信取り消し');
-  if (act === 'askdel') return confirmSheet(i, 'このメッセージを削除しますか？自分のトーク画面からのみ削除され、ほかの人の画面には残ります。', 'del', '削除');
+  if (act === 'askdel') return confirmSheet(i, 'このメッセージを削除しますか？自分のチャット画面からのみ削除され、ほかの人の画面には残ります。', 'del', '削除');
   if (act === 'unsend' && m.type === 'user' && m.sender === u && isFileText(text)) { const f = fileInfo(text); if (f && f.p) fileStore.del([f.p]); }
   if (act === 'unsend' && SERVER && m.type === 'user' && m.sender === u) { closeSheet(i); return rpc('unsend_message', { id: m.id }).then(refreshNow).catch(e => toast(i, errText(e))); }
   if (act === 'unsend' && m.type === 'user' && m.sender === u) { m.unsent = true; m.enc = null; m.history = []; // 取り消した本文は暗号文ごと消す
@@ -2590,35 +2645,35 @@ function doMisc(i, d) {
 
 /* ---------- 画面遷移・入力中・送信 ---------- */
 
-/* ---------- トーク一覧のメニュー：ピン留め・非表示・削除・退会 ---------- */
+/* ---------- チャット一覧のメニュー：ピン留め・非表示・削除・退会 ---------- */
 function openRoomMenu(i, rid) {
   const u = P[i].user, r = room(rid); if (!r || !r.members.includes(u)) return;
   P[i].rsheet = rid;
   const pinned = S.per[u].rpins.has(rid);
   const t = (act, label, icon, o = {}) => `<button type="button" class="tile${o.danger ? ' danger' : ''}" data-ract="${act}"${o.off ? ' disabled' : ''}>${ic(icon)}<span>${label}</span></button>`;
-  const tiles = [t('pin', pinned ? 'ピン解除' : 'ピン留め', 'pin'), t('hide', '非表示', 'eyeoff'), t('askclear', 'トーク削除', 'del', { danger: true })];
+  const tiles = [t('pin', pinned ? 'ピン解除' : 'ピン留め', 'pin'), t('hide', '非表示', 'eyeoff'), t('askclear', 'チャット削除', 'del', { danger: true })];
   if (r.type !== 'dm') tiles.push(t('askleave', '退会', 'leave', { danger: true }));
   showSheet(i, `<div class="mhead"><p>${esc(roomName(r, u))}</p><button type="button" class="x" data-ract="close" aria-label="閉じる">×</button></div>
     <div class="acts">${tiles.join('')}</div>
-    <p class="notes">非表示・削除したトークは、新しいメッセージが届くと一覧に戻ります。${r.type === 'dm' ? '' : '退会するとグループから抜け、以後のメッセージは届きません。'}</p>`);
+    <p class="notes">非表示・削除したチャットは、新しいメッセージが届くと一覧に戻ります。${r.type === 'dm' ? '' : '退会するとグループから抜け、以後のメッセージは届きません。'}</p>`);
 }
 async function doRoomAct(i, act) {
   const p = P[i], u = p.user, rid = p.rsheet, r = room(rid), per = S.per[u];
   if (act === 'close' || !r) return closeSheet(i);
   const kind = kindOf(r);
-  if (act === 'pin') { if (per.rpins.has(rid)) per.rpins.delete(rid); else per.rpins.set(rid, Date.now()); closeSheet(i); render(); return toast(i, per.rpins.has(rid) ? 'トークをピン留めしました' : 'ピン留めを解除しました'); }
+  if (act === 'pin') { if (per.rpins.has(rid)) per.rpins.delete(rid); else per.rpins.set(rid, Date.now()); closeSheet(i); render(); return toast(i, per.rpins.has(rid) ? 'チャットをピン留めしました' : 'ピン留めを解除しました'); }
   if (act === 'hide') {
     const ms = roomMsgs(rid, u); per.hidden.set(rid, ms.length ? ms[ms.length - 1].ts : Date.now()); per.rpins.delete(rid);
     if (p.room === rid) { p.room = null; resetComposer(i); }
-    closeSheet(i); render(); return toast(i, 'トークを非表示にしました');
+    closeSheet(i); render(); return toast(i, 'チャットを非表示にしました');
   }
-  if (act === 'askclear') return showSheet(i, `<p style="font-size:14px;color:var(--ink)">「${esc(roomName(r, u))}」のトーク履歴をこの端末から削除し、一覧からも消します。${r.type === 'dm' ? '' : kind + 'からは退会しません。'}削除した履歴は元に戻せません。ほかのメンバーの画面には残ります。</p>
+  if (act === 'askclear') return showSheet(i, `<p style="font-size:14px;color:var(--ink)">「${esc(roomName(r, u))}」のチャット履歴をこの端末から削除し、一覧からも消します。${r.type === 'dm' ? '' : kind + 'からは退会しません。'}削除した履歴は元に戻せません。ほかのメンバーの画面には残ります。</p>
     <div class="btnrow"><button type="button" data-ract="close">キャンセル</button><button type="button" class="danger" data-ract="clear">削除する</button></div>`);
   if (act === 'clear') {
     per.cleared.set(rid, Date.now()); per.rpins.delete(rid); per.hidden.delete(rid);
     S.msgs.forEach(m => { if (m.room === rid && SESS[u]) SESS[u].dec.delete(m.id); }); // 復号した本文も端末から消す
     if (p.room === rid) { p.room = null; resetComposer(i); }
-    closeSheet(i); render(); return toast(i, 'トークを削除しました');
+    closeSheet(i); render(); return toast(i, 'チャットを削除しました');
   }
   if (act === 'askleave') {
     if (r.type === 'dm') return;
@@ -2783,7 +2838,7 @@ function logout(i, why) {
   forgetDevice(i); // この端末に保存したログイン状態と鍵も消す
   if (i === 0) { setIconBadge(0); if (SERVER && viewingNow) rpc('set_viewing', { room: null }).catch(() => {}); viewingNow = null; }
   setTyping(u, null); closeSheet(i);
-  delete SESS[u]; // 秘密鍵・トーク鍵・復号した本文を端末から消す
+  delete SESS[u]; // 秘密鍵・チャット鍵・復号した本文を端末から消す
   if (SERVER) {
     clearTimeout(saveTimer); savePrefs();
     stopRealtime(); sb.auth.signOut().catch(() => {});
@@ -3155,7 +3210,7 @@ phones.addEventListener('submit', async e => {
       catch (e) { toast(i, errText(e)); }
       return;
     }
-    // 新メンバーにも、これまでのトーク鍵（自分が持っている世代）を渡す
+    // 新メンバーにも、これまでのチャット鍵（自分が持っている世代）を渡す
     for (let e = 0; e < r.ring.length; e++) { const k = SESS[u].roomKeys.get(r.id + '#' + e); if (k) for (const x of add) r.ring[e].keys[x] = await wrapFor(k, S.users[x].pub); }
     r.members.push(...add); syncDecrypt();
     S.msgs.push(sysMsg(r.id, `${uname(u)}が${names(add)}を招待しました`, Date.now()));
@@ -3222,7 +3277,7 @@ function goto(i, id) {
 }
 
 /* ---------- ストーリー（24時間で自動的に消える写真・動画） ----------
-   ・写真や動画は投稿する端末で暗号化してから置く。鍵は、投稿者と友だち一人ひとりの公開鍵で包んで渡す（トークと同じ仕組み）
+   ・写真や動画は投稿する端末で暗号化してから置く。鍵は、投稿者と友だち一人ひとりの公開鍵で包んで渡す（チャットと同じ仕組み）
    ・見られるのは投稿者の友だちだけ。24時間たつと一覧から消え、ファイルも投稿者の端末が片付ける */
 const STORY_LIFE = DAY, STORY_IMG_MS = 5000, STORY_MAX_SEC = 60, STORY_MAX_BYTES = 45 * 1024 * 1024;
 const STORY_FILTERS = [['none', '通常', ''], ['mono', 'モノクロ', 'grayscale(1)'], ['sepia', 'セピア', 'sepia(.75)'], ['vivid', '鮮やか', 'saturate(1.6) contrast(1.08)'],
@@ -3578,7 +3633,7 @@ function setIconBadge(n) {
   iconBadgeNow = n;
   (n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
 }
-/* いま開いているトークをサーバーに知らせる。見ている間は、そのトークの通知は届かない（ほかのトークの通知は届く） */
+/* いま開いているチャットをサーバーに知らせる。見ている間は、そのチャットの通知は届かない（ほかのチャットの通知は届く） */
 let viewingNow = null, viewingAt = 0;
 function syncViewing(force) {
   if (!SERVER || !sb) return;
@@ -3590,11 +3645,11 @@ function syncViewing(force) {
 }
 setInterval(syncViewing, 5000);
 document.addEventListener('visibilitychange', () => syncViewing(true));
-/* キーボードが出てトークの欄が縮んだら、いちばん下を見ていたときは下に合わせる（キーボードがトークを押し上げる形） */
+/* キーボードが出てチャットの欄が縮んだら、いちばん下を見ていたときは下に合わせる（キーボードがチャットを押し上げる形） */
 const logRO = 'ResizeObserver' in window ? new ResizeObserver(es => es.forEach(e => { const el = e.target; if (el.dataset.bottom !== '0') el.scrollTop = el.scrollHeight; })) : null;
 document.addEventListener('scroll', e => { const el = e.target; if (el && el.classList && el.classList.contains('log')) el.dataset.bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40 ? '1' : '0'; }, true);
 
-/* 左右にスワイプして、ホーム・トーク・お知らせを切り替える（トークを開いているときや、画面が重なっているときは使わない） */
+/* 左右にスワイプして、ホーム・チャット・お知らせを切り替える（チャットを開いているときや、画面が重なっているときは使わない） */
 const TAB_ORDER = ['home', 'talk', 'notice'];
 let swipe0 = null;
 phones.addEventListener('touchstart', e => {
@@ -3621,8 +3676,8 @@ phones.addEventListener('touchend', e => {
 
 /* ---------- 音声通話（1対1） ----------
    ・声は端末どうしで直接つなぎ、暗号化して送る（WebRTC）。中継サーバーは使わない
-   ・つなぐための合図（呼び出し・応答・接続情報）は、トークと同じ鍵で暗号化してサーバー経由で送るので、サーバーには中身が分からない
-   ・通話の記録（発信・通話時間・不在着信）はトークに残す。着信と不在着信はアプリを閉じていても通知で届く */
+   ・つなぐための合図（呼び出し・応答・接続情報）は、チャットと同じ鍵で暗号化してサーバー経由で送るので、サーバーには中身が分からない
+   ・通話の記録（発信・通話時間・不在着信）はチャットに残す。着信と不在着信はアプリを閉じていても通知で届く */
 const CALL_MARK = '⁣CALL:';
 const CALL_RING_MS = 45000, CALL_DEV = b64(rnd(9));
 const ICE_SERVERS = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
@@ -3665,10 +3720,12 @@ function callLabel(text, mine) {
     cancel: mine ? '通話をキャンセルしました' : '不在着信',
     declined: mine ? '相手が通話に出られませんでした' : '通話に出ませんでした',
     busy: mine ? '相手は別の通話中でした' : '不在着信（別の通話中）',
+    gstart: mine ? 'グループ通話を始めました' : 'グループ通話が始まりました',
+    gend: 'グループ通話が終わりました（' + mmss(+arg || 0) + '）',
     failed: '通話がつながりませんでした'
   }[kind] || '音声通話';
 }
-// 通話の記録をトークに残す（ring・missed は通知される）
+// 通話の記録をチャットに残す（ring・missed は通知される）
 async function sendCallMsg(rid, kind, arg, notify) {
   try {
     const r = room(rid), u = ME, se = SESS[u]; if (!r || !se) return;
@@ -3681,7 +3738,7 @@ async function sendCallMsg(rid, kind, arg, notify) {
     S.msgs.push(m); stickRoom(rid); deliver(m); render();
   } catch (e) { /* 記録が残せなくても通話はできる */ }
 }
-// 合図を送る：トークの鍵で暗号化して、そのトークの合図用チャンネルで流す
+// 合図を送る：チャットの鍵で暗号化して、そのチャットの合図用チャンネルで流す
 async function callSignal(rid, sig) {
   const r = room(rid), ch = typingChans.get(rid); if (!r || !ch) return;
   const key = await sendKey(r, ME); if (!key) return;
@@ -3690,9 +3747,10 @@ async function callSignal(rid, sig) {
 }
 async function onCallSignal(rid, pl) {
   if (!pl || !pl.box || (pl.from === ME && pl.dev === CALL_DEV)) return;
-  const r = room(rid), se = SESS[ME]; if (!r || r.type !== 'dm' || !se || !r.members.includes(pl.from)) return;
+  const r = room(rid), se = SESS[ME]; if (!r || (r.type !== 'dm' && r.type !== 'group') || !se || !r.members.includes(pl.from)) return;
   const key = se.roomKeys.get(rid + '#' + pl.ep); if (!key) return;
   let sig; try { sig = JSON.parse(await openBox(key, pl.box, enc8.encode('call|' + rid))); } catch (e) { return; }
+  if (r.type === 'group') return onGroupSignal(rid, pl, sig);
   const c = CALL;
   if (pl.from === ME) { // 自分のほかの端末が応答・拒否した → この端末の着信を止める
     if (c && c.role === 'callee' && c.id === sig.id && c.state === 'incoming' && (sig.t === 'accept' || sig.t === 'decline')) endCall(sig.t === 'accept' ? 'ほかの端末で応答しました' : null, true);
@@ -3801,6 +3859,7 @@ function startQuality(c) {
 async function startCall(i) {
   const r = room(P[i].room);
   if (!SERVER) return toast(i, '通話は、サーバーにつないだ版（公開しているアプリ）で使えます');
+  if (r && r.type === 'group') return startGroupCall(i);
   if (!r || r.type !== 'dm') return;
   if (isBlocked(ME, partner(r, ME))) return toast(i, 'ブロック中の相手には通話できません');
   if (CALL) return toast(i, 'ほかの通話中です');
@@ -3819,6 +3878,7 @@ async function startCall(i) {
   CALL.giveUp = setTimeout(() => { if (CALL && CALL.id === id && CALL.state === 'ringing') { callSignal(r.id, { t: 'cancel', id }); sendCallMsg(r.id, 'missed', null, 'missed'); endCall('応答がありませんでした', true); } }, CALL_RING_MS);
 }
 async function acceptCall() {
+  if (CALL && CALL.group && CALL.state === 'incoming') { const { rid, id } = CALL; endCall(null, false); return joinGroupCall(rid, id); }
   const c = CALL; if (!c || c.role !== 'callee' || c.state !== 'incoming') return;
   stopTone(); unlockAudio(); c.state = 'connecting'; clearInterval(c.watch); showCall();
   try { c.stream = await getMic(); } catch (e) { callSignal(c.rid, { t: 'decline', id: c.id }); endCall(e.message, true); return; }
@@ -3827,9 +3887,10 @@ async function acceptCall() {
   callSignal(c.rid, { t: 'accept', id: c.id });
   openRoom(0, c.rid); showCall();
 }
-function declineCall() { const c = CALL; if (!c) return; callSignal(c.rid, { t: 'decline', id: c.id }); endCall(null, true); }
+function declineCall() { const c = CALL; if (!c) return; if (c.group) { gLater.add(c.id); return endCall(null, false); } callSignal(c.rid, { t: 'decline', id: c.id }); endCall(null, true); }
 function hangUp(msg) {
   const c = CALL; if (!c) return;
+  if (c.group) return leaveGroupCall(msg);
   if (c.role === 'caller' && (c.state === 'ringing' || c.state === 'preparing')) { callSignal(c.rid, { t: 'cancel', id: c.id }); sendCallMsg(c.rid, 'cancel', null, 'missed'); }
   else { callSignal(c.rid, { t: 'end', id: c.id }); if (c.role === 'caller') sendCallMsg(c.rid, 'end', callSecs(), 'end'); }
   endCall(msg || '通話を終了しました', true);
@@ -3840,6 +3901,7 @@ function endCall(msg, show) {
   clearInterval(c.ringTimer); clearInterval(c.watch); clearInterval(c.tick); clearInterval(c.qtimer); clearTimeout(c.giveUp); clearTimeout(c.connTimer); clearTimeout(c.lost);
   stopTone();
   if (c.pc) try { c.pc.close(); } catch (e) { /* 閉じ済み */ }
+  if (c.group) { clearInterval(c.beat); for (const k of [...c.peers.keys()]) dropPeer(c, k); render(); }
   if (c.stream) c.stream.getTracks().forEach(t => t.stop());
   const a = $('callaudio'); if (a) a.srcObject = null;
   hideCall();
@@ -3848,9 +3910,195 @@ function endCall(msg, show) {
 function toggleMute() { const c = CALL; if (!c || !c.stream) return; c.muted = !c.muted; c.stream.getAudioTracks().forEach(t => { t.enabled = !c.muted; }); showCall(); }
 addEventListener('pagehide', () => { if (CALL) hangUp(); });
 
+/* ---------- グループ通話（6人まで・音声だけ） ----------
+   ・参加している人どうしを、1対1と同じ方法で直接つなぐ（全員が全員とつながる。中継サーバーは使わない）
+   ・合図はチャットの鍵で暗号化してから流す。参加中の人は3秒ごとに「いるよ」の合図を出し、それで参加者が分かる
+   ・始めた人は45秒間メンバーを呼び出す。あとから「参加する」で途中から入れる */
+const GCALL_MAX = 6, GCALL_RING_MS = 45000;
+const GROUP_LIVE = new Map(); // チャットID -> { id, at（始まった時刻）, by（始めた人）, peers: Map(人:端末 -> { user, dev, seen }) }
+const gLater = new Set();    // 「あとで」を選んだ通話（もう鳴らさない）
+const gkey = (u, dev) => u + ':' + dev;
+function liveOf(rid) {
+  const g = GROUP_LIVE.get(rid); if (!g) return null;
+  const now = Date.now();
+  for (const [k, v] of g.peers) if (now - v.seen > 10000) g.peers.delete(k);
+  const inIt = CALL && CALL.group && CALL.rid === rid && CALL.state !== 'incoming';
+  if (!g.peers.size && !inIt) { GROUP_LIVE.delete(rid); return null; }
+  return g;
+}
+const liveCount = rid => { const g = liveOf(rid); if (!g) return 0; const inIt = CALL && CALL.group && CALL.rid === rid && CALL.state !== 'incoming'; return g.peers.size + (inIt ? 1 : 0); };
+function noteLive(rid, id, at, by, user, dev) {
+  let g = GROUP_LIVE.get(rid);
+  if (!g || g.id !== id) {
+    if (g && liveOf(rid) && g.at <= at) return g; // 先に始まった通話を優先する
+    g = { id, at: at || Date.now(), by, peers: new Map() }; GROUP_LIVE.set(rid, g);
+  }
+  if (user && !(user === ME && dev === CALL_DEV)) g.peers.set(gkey(user, dev), { user, dev, seen: Date.now() });
+  return g;
+}
+const isLatestGstart = (rid, m, u) => !S.msgs.some(x => x.room === rid && x.ts > m.ts && x.type === 'user' && !x.unsent && isCallText(tx(x, u)) && tx(x, u).startsWith(CALL_MARK + 'gstart'));
+async function onGroupSignal(rid, pl, sig) {
+  const from = gkey(pl.from, pl.dev), c = CALL;
+  if (sig.t === 'gring' || sig.t === 'ghere') {
+    noteLive(rid, sig.id, sig.at, sig.by, pl.from, pl.dev);
+    if (c && c.group && c.id === sig.id) {
+      if (c.state === 'incoming') {
+        if (pl.from === ME) endCall('ほかの端末で参加しました', true); // 自分のほかの端末が参加した
+        else if (sig.t === 'gring') c.lastRing = Date.now();
+      } else if (pl.from !== ME) ensurePeer(c, pl.from, pl.dev);
+    } else if (sig.t === 'gring' && !c && pl.from !== ME && !gLater.has(sig.id) && Date.now() - (recentCalls.get(sig.id) || 0) > 120000 && !isBlocked(ME, pl.from)) {
+      CALL = { group: true, id: sig.id, rid, by: pl.from, role: 'member', state: 'incoming', lastRing: Date.now(), peers: new Map(), muted: false };
+      showCall(); startTone('ring');
+      CALL.watch = setInterval(() => { if (CALL && CALL.group && CALL.state === 'incoming' && Date.now() - CALL.lastRing > 9000) endCall(null, false); }, 1000);
+    }
+    renderSoon(); return;
+  }
+  if (sig.t === 'gleave') {
+    const g = GROUP_LIVE.get(rid); if (g && g.id === sig.id) g.peers.delete(from);
+    if (c && c.group && c.id === sig.id) { dropPeer(c, from); showCall(); }
+    renderSoon(); return;
+  }
+  if (!c || !c.group || c.id !== sig.id || c.state === 'incoming' || sig.to !== CALL_DEV || sig.toU !== ME) return;
+  let pe = c.peers.get(from);
+  if (!pe) { if (c.peers.size + 1 >= GCALL_MAX) return; pe = newGroupPeer(c, pl.from, pl.dev); }
+  if (sig.t === 'goffer') {
+    await pe.pc.setRemoteDescription({ type: 'offer', sdp: sig.sdp }); gFlush(pe);
+    await setLocal(pe.pc, await pe.pc.createAnswer());
+    callSignal(c.rid, { t: 'ganswer', id: c.id, to: pe.dev, toU: pe.user, sdp: pe.pc.localDescription.sdp });
+  } else if (sig.t === 'ganswer') {
+    if (pe.pc.signalingState === 'have-local-offer') { await pe.pc.setRemoteDescription({ type: 'answer', sdp: sig.sdp }); gFlush(pe); }
+  } else if (sig.t === 'gice') {
+    if (pe.pc.remoteDescription) pe.pc.addIceCandidate(sig.cand).catch(() => {}); else pe.cands.push(sig.cand);
+  }
+}
+function gFlush(pe) { for (const x of pe.cands.splice(0)) pe.pc.addIceCandidate(x).catch(() => {}); }
+// まだつながっていない参加者とつなぐ。2人のうち、名前（人:端末）の順で先の方がつなぎにいく
+async function ensurePeer(c, user, dev) {
+  const k = gkey(user, dev); if (user === ME || c.peers.has(k) || c.peers.size + 1 >= GCALL_MAX) return;
+  const pe = newGroupPeer(c, user, dev);
+  if (gkey(ME, CALL_DEV) < k) await gOffer(c, pe);
+}
+async function gOffer(c, pe, restart) {
+  try { await setLocal(pe.pc, await pe.pc.createOffer(restart ? { iceRestart: true } : undefined)); callSignal(c.rid, { t: 'goffer', id: c.id, to: pe.dev, toU: pe.user, sdp: pe.pc.localDescription.sdp }); }
+  catch (e) { /* 次の「いるよ」の合図でやり直す */ }
+}
+function newGroupPeer(c, user, dev) {
+  const k = gkey(user, dev);
+  const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS, iceCandidatePoolSize: 1, bundlePolicy: 'max-bundle' });
+  const pe = { user, dev, pc, cands: [], ok: false };
+  c.stream.getTracks().forEach(t => pc.addTrack(t, c.stream));
+  pc.onicecandidate = e => { if (e.candidate && CALL === c) callSignal(c.rid, { t: 'gice', id: c.id, to: dev, toU: user, cand: e.candidate.toJSON() }); };
+  pc.ontrack = e => {
+    let a = document.getElementById('ga-' + k);
+    if (!a) { a = document.createElement('audio'); a.id = 'ga-' + k; a.autoplay = true; a.setAttribute('playsinline', ''); $('gaudio').appendChild(a); }
+    a.srcObject = e.streams[0]; a.play().catch(() => {});
+  };
+  pc.onconnectionstatechange = () => {
+    if (CALL !== c) return;
+    const st = pc.connectionState;
+    if (st === 'connected') {
+      pe.ok = true; clearTimeout(pe.lost); pe.lost = null;
+      if (!c.startAt) { c.startAt = Date.now(); c.state = 'active'; stopTone(); }
+      for (const sd of pc.getSenders()) if (sd.track) { try { const prm = sd.getParameters(); if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}]; prm.encodings[0].maxBitrate = VOICE_KBPS.fair * 1000; prm.encodings[0].priority = 'high'; sd.setParameters(prm).catch(() => {}); } catch (e) { /* 既定の音質のまま */ } }
+      showCall();
+    } else if (st === 'disconnected' || st === 'failed') {
+      pe.ok = false; showCall();
+      if (gkey(ME, CALL_DEV) < k) gOffer(c, pe, true); // つなぎ直す
+      if (!pe.lost) pe.lost = setTimeout(() => { if (CALL === c && pc.connectionState !== 'connected') { dropPeer(c, k); showCall(); } }, 20000);
+    }
+  };
+  c.peers.set(k, pe); showCall();
+  return pe;
+}
+function dropPeer(c, k) {
+  const pe = c.peers.get(k); if (!pe) return;
+  c.peers.delete(k); clearTimeout(pe.lost);
+  try { pe.pc.close(); } catch (e) { /* 閉じ済み */ }
+  const a = document.getElementById('ga-' + k); if (a) { a.srcObject = null; a.remove(); }
+}
+function gBeat(c) {
+  const g = noteLive(c.rid, c.id, c.at, c.by);
+  c.at = g.at; c.by = g.by;
+  callSignal(c.rid, { t: 'ghere', id: c.id, at: c.at, by: c.by });
+  for (const v of g.peers.values()) if (v.user !== ME) ensurePeer(c, v.user, v.dev);
+}
+async function startGroupCall(i) {
+  const r = room(P[i].room); if (!r || r.type !== 'group') return;
+  if (CALL) return toast(i, 'ほかの通話中です');
+  if (!typingChans.get(r.id)) return toast(i, '通話の準備中です。少し待ってからもう一度押してください');
+  const g = liveOf(r.id); if (g) return joinGroupCall(r.id, g.id);
+  const id = b64(rnd(12)), at = Date.now();
+  CALL = { group: true, id, rid: r.id, at, by: ME, role: 'starter', state: 'preparing', peers: new Map(), muted: false };
+  showCall(); unlockAudio();
+  try { CALL.stream = await getMic(); } catch (e) { CALL = null; hideCall(); return toast(i, e.message); }
+  const c = CALL; if (!c || c.id !== id) return;
+  c.state = 'waiting'; showCall(); startTone('back');
+  sendCallMsg(r.id, 'gstart', null, 'ring'); // アプリを閉じているメンバーにも通知が届く
+  const ring = () => { if (CALL === c && Date.now() - at < GCALL_RING_MS) callSignal(r.id, { t: 'gring', id, at, by: ME }); };
+  ring(); c.ringTimer = setInterval(ring, 3000);
+  c.giveUp = setTimeout(() => { if (CALL === c && !c.startAt) { stopTone(); if (!liveCount(r.id) || liveCount(r.id) <= 1) leaveGroupCall('誰も参加しませんでした'); } }, GCALL_RING_MS);
+  gBeat(c); c.beat = setInterval(() => { if (CALL === c) gBeat(c); }, 3000);
+}
+async function joinGroupCall(rid, id) {
+  const r = room(rid), i = Math.max(0, P.findIndex(q => q.user === ME));
+  if (!r || CALL) return;
+  if (liveCount(rid) >= GCALL_MAX) return toast(i, `グループ通話に参加できるのは${GCALL_MAX}人までです`);
+  const g = GROUP_LIVE.get(rid);
+  CALL = { group: true, id, rid, at: g ? g.at : Date.now(), by: g ? g.by : null, role: 'member', state: 'connecting', peers: new Map(), muted: false };
+  showCall(); unlockAudio();
+  try { CALL.stream = await getMic(); } catch (e) { CALL = null; hideCall(); return toast(i, e.message); }
+  const c = CALL; if (!c || c.id !== id) return;
+  if (P[i].room !== rid) openRoom(i, rid);
+  gBeat(c); c.beat = setInterval(() => { if (CALL === c) gBeat(c); }, 3000);
+  c.connTimer = setTimeout(() => { if (CALL === c && !c.startAt && !c.peers.size) leaveGroupCall('グループ通話はもう終わっていました'); }, 15000);
+}
+function leaveGroupCall(msg) {
+  const c = CALL; if (!c || !c.group) return;
+  if (c.state !== 'incoming') {
+    callSignal(c.rid, { t: 'gleave', id: c.id });
+    // 最後の1人が抜けたら、通話の長さをチャットに残す
+    const g = liveOf(c.rid), others = g ? g.peers.size : 0;
+    if (!others && (c.startAt || c.role === 'starter')) sendCallMsg(c.rid, 'gend', c.startAt ? Math.round((Date.now() - c.at) / 1000) : 0, 'end');
+  }
+  const rid = c.rid; endCall(msg || 'グループ通話から退出しました', true);
+  const g = GROUP_LIVE.get(rid); if (g && !g.peers.size) GROUP_LIVE.delete(rid);
+  render();
+}
+let gcRender = null;
+const renderSoon = () => { if (!gcRender) gcRender = setTimeout(() => { gcRender = null; render(); }, 150); };
+setInterval(() => { if (GROUP_LIVE.size) { for (const rid of [...GROUP_LIVE.keys()]) liveOf(rid); render(); } }, 5000);
+// グループのチャット画面の上に出す「グループ通話中」の帯
+function renderGcBar(i, r) {
+  const bar = $('gcbar' + i); if (!bar) return;
+  const n = r.type === 'group' && SERVER ? liveCount(r.id) : 0, mine = CALL && CALL.group && CALL.rid === r.id && CALL.state !== 'incoming';
+  bar.hidden = !n;
+  if (n) bar.innerHTML = `<span class="gcdot"></span><span style="flex:1">グループ通話中（${n}人）</span>${mine ? '<button type="button" class="gcjoin" data-gcshow="1">通話画面へ</button>' : `<button type="button" class="gcjoin" data-gcjoin="${r.id}">参加する</button>`}`;
+}
+function showGroupCall() {
+  const c = CALL, el = $('callov'); if (!c || !el) return;
+  el.hidden = false;
+  const r = room(c.rid) || { name: 'グループ', color: '#d9703f', type: 'group' };
+  const list = c.state === 'incoming' ? [] : [{ user: ME, ok: true, me: true }, ...[...c.peers.values()].map(pe => ({ user: pe.user, ok: pe.ok }))];
+  const status = c.state === 'incoming' ? `${esc(uname(c.by))}がグループ通話を始めました`
+    : c.state === 'preparing' ? 'マイクを準備しています…' : c.state === 'waiting' ? 'メンバーを呼び出しています…'
+    : c.state === 'connecting' ? 'つないでいます…' : groupClock();
+  const btn = (attr, cls, icon, label) => `<button type="button" class="cbtn ${cls}" ${attr}><span>${icon}</span><small>${label}</small></button>`;
+  el.innerHTML = `<div class="call-in">
+      <div class="call-who">${roomAv(r, ME, 'av call-av')}<h3>${esc(r.name)}</h3><p id="callstatus">${status}</p>
+        ${list.length ? `<div class="gcgrid">${list.map(x => `<div class="gcp${x.ok ? '' : ' wait'}">${avHtml(x.user, 'av')}<span>${x.me ? 'あなた' : esc(uname(x.user))}</span>${x.ok ? '' : '<small>つないでいます…</small>'}</div>`).join('')}</div>` : ''}</div>
+      <div class="call-btns">${c.state === 'incoming'
+        ? btn('data-cdecline="1"', '', '🕒', 'あとで') + btn('data-caccept="1"', 'green', '📞', '参加')
+        : btn('data-cmute="1"', c.muted ? 'on' : '', c.muted ? '🔇' : '🎙️', c.muted ? 'ミュート中' : 'ミュート') + btn('data-chang="1"', 'red', '✕', '退出')}</div>
+      <p class="call-note">🔒 通話は端末どうしで暗号化されています・${GCALL_MAX}人まで</p></div>`;
+  clearInterval(c.tick);
+  if (c.state === 'active') c.tick = setInterval(() => { const s = $('callstatus'); if (s && CALL === c) s.textContent = groupClock(); }, 1000);
+}
+const groupClock = () => { const c = CALL, s = c && c.at ? Math.max(0, Math.round((Date.now() - c.at) / 1000)) : 0; return `グループ通話中 ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+
 // 通話の画面
 function showCall() {
   const c = CALL, el = $('callov'); if (!c || !el) return;
+  if (c.group) return showGroupCall();
   el.hidden = false;
   const name = esc(uname(c.peer));
   const status = { preparing: 'マイクを準備しています…', ringing: '呼び出し中…', incoming: '音声通話の着信', connecting: '接続しています…', reconnecting: '再接続しています…', active: '' }[c.state];
@@ -3955,15 +4203,15 @@ document.addEventListener('click', e => {
   const d = b.dataset;
   if (d.caccept) acceptCall(); else if (d.cdecline) declineCall(); else if (d.chang) hangUp(); else if (d.cmute) toggleMute();
 });
-// トークの通話の記録にある「もう一度かける」
+// チャットの通話の記録にある「もう一度かける」
 phones.addEventListener('click', e => {
   const sm = e.target.closest('.callbub small'); if (!sm || !sm.textContent) return;
   e.stopImmediatePropagation(); startCall(+sm.closest('.phone').dataset.i);
 });
 
-/* ---------- トークで送る写真・動画・ファイル ----------
+/* ---------- チャットで送る写真・動画・ファイル ----------
    ・ファイルは送る端末で、ファイルごとの新しい鍵で暗号化してから置く（Storage の media）
-   ・その鍵と小さな見本画像は、メッセージ本文に入れてトークの鍵で暗号化する。トークのメンバーしか開けない */
+   ・その鍵と小さな見本画像は、メッセージ本文に入れてチャットの鍵で暗号化する。チャットのメンバーしか開けない */
 const FILE_MARK = '⁣FILE:', MEDIA_MAX = 45 * 1024 * 1024, MEDIA_KEEP = 3 * DAY; // 送ってから3日でファイルを削除する
 const mediaGone = m => Date.now() - m.ts > MEDIA_KEEP;
 const isFileText = t => typeof t === 'string' && t.startsWith(FILE_MARK);
@@ -3988,6 +4236,7 @@ const fileStore = {
 // メッセージ本文の短い説明（一覧・リプライ・検索に使う）
 function summaryText(t, mine) {
   if (isCallText(t)) return '📞 ' + callLabel(t, mine);
+  if (isStampText(t)) return 'スタンプ（' + stampOf(t).label + '）';
   if (isFileText(t)) { const f = fileInfo(t) || {}; return f.k === 'image' ? '📷 写真' : f.k === 'video' ? '🎬 動画' : '📎 ' + (f.n || 'ファイル'); }
   if (isPollText(t)) { const pl = pollInfo(t) || {}; return (pl.kind === 'date' ? '🗓️ 日程調整：' : '📊 アンケート：') + (pl.q || ''); }
   return t;
@@ -4038,7 +4287,7 @@ async function prepFile(file) {
 // 送る：まず「送信中」の吹き出しを出し、暗号化して置いてから、メッセージを送る
 async function sendFiles(i, files) {
   const p = P[i], u = p.user, r = room(p.room); if (!r || !files.length) return;
-  if (!canPost(r, u)) return toast(i, 'このトークには送れません');
+  if (!canPost(r, u)) return toast(i, 'このチャットには送れません');
   closeSheet(i);
   for (const file of [...files].slice(0, 10)) {
     let info;
@@ -4046,7 +4295,7 @@ async function sendFiles(i, files) {
     if (await sendPrepared(i, r.id, info, true) === 'nokey') return;
   }
 }
-// 用意できた写真・動画・ファイル（info）を、トーク rid に送る。転送でも使う
+// 用意できた写真・動画・ファイル（info）を、チャット rid に送る。転送でも使う
 async function sendPrepared(i, rid, info, stick) {
   const u = P[i].user, r = room(rid), se = SESS[u], key0 = r && await sendKey(r, u);
   if (!key0 || !se) { toast(i, '暗号鍵の準備ができていません'); return 'nokey'; }
@@ -4128,13 +4377,34 @@ function openAttach(i) {
       <button type="button" class="atile" data-mkpoll="poll">${ic('poll')}<span>アンケート</span></button>
       <button type="button" class="atile" data-mkpoll="date">${ic('calendar')}<span>日程調整</span></button>
       <button type="button" class="atile" data-schedule="1">${ic('clock')}<span>予約送信</span></button>
-    </div><p class="hint">写真・動画・ファイルは1つ45MBまで、1度に10個まで送れます。暗号化して送るので、トークのメンバーしか開けません。<br><b>送ってから3日で削除されます。</b>残したいものは、開いて「保存」してください。</p>${closeBtn}`);
+    </div><p class="hint">写真・動画・ファイルは1つ45MBまで、1度に10個まで送れます。暗号化して送るので、チャットのメンバーしか開けません。<br><b>送ってから3日で削除されます。</b>残したいものは、開いて「保存」してください。</p>${closeBtn}`);
 }
 phones.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.attachfile) { const i = +t.closest('.phone').dataset.i; const fl = [...(t.files || [])]; t.value = ''; sendFiles(i, fl); } });
 
-/* ---------- 転送：メッセージや写真を、ほかのトークへ送る ----------
-   文字はそのまま、写真・動画・ファイルは自分の端末で一度開いてから、送り先のトークの鍵で暗号化し直して送る
-   （元のトークの鍵や置き場所は使わないので、送り先の人は元のトークを見られない） */
+/* ---------- スタンプ「ゆるくも」：雲のキャラクターのスタンプ10個 ----------
+   メッセージとしては「印＋スタンプの名前」を暗号化して送る（絵はアプリの中にあるので、写真のように消えない） */
+const STAMPS = [{"id": "ohayo", "label": "おはよう", "svg": "<circle cx=\"38\" cy=\"62\" r=\"23.5\" fill=\"#b8562c\"/><circle cx=\"60\" cy=\"52\" r=\"27.5\" fill=\"#b8562c\"/><circle cx=\"82\" cy=\"62\" r=\"23.5\" fill=\"#b8562c\"/><circle cx=\"48\" cy=\"76\" r=\"20.5\" fill=\"#b8562c\"/><circle cx=\"72\" cy=\"77\" r=\"20.5\" fill=\"#b8562c\"/><circle cx=\"38\" cy=\"62\" r=\"20\" fill=\"#fffaf3\"/><circle cx=\"60\" cy=\"52\" r=\"24\" fill=\"#fffaf3\"/><circle cx=\"82\" cy=\"62\" r=\"20\" fill=\"#fffaf3\"/><circle cx=\"48\" cy=\"76\" r=\"17\" fill=\"#fffaf3\"/><circle cx=\"72\" cy=\"77\" r=\"17\" fill=\"#fffaf3\"/><path d=\"M45 66q5-7 10 0\" fill=\"none\" stroke=\"#b8562c\" stroke-width=\"3.2\" stroke-linecap=\"round\"/><path d=\"M65 66q5-7 10 0\" fill=\"none\" stroke=\"#b8562c\" stroke-width=\"3.2\" stroke-linecap=\"round\"/><path d=\"M54 71h12q0 9-6 9t-6-9z\" fill=\"#b8562c\"/><path d=\"M56.5 77q3.5-3 7 0q-3.5 3-7 0\" fill=\"#f08a6a\"/><ellipse cx=\"42\" cy=\"71\" rx=\"5\" ry=\"3.2\" fill=\"#f6a98a\" opacity=\".85\"/><ellipse cx=\"78\" cy=\"71\" rx=\"5\" ry=\"3.2\" fill=\"#f6a98a\" opacity=\".85\"/><circle cx=\"100\" cy=\"24\" r=\"10\" fill=\"#f5b942\"/><path d=\"M100 24m12.0 0.0l4.0 0.0\" stroke=\"#f5b942\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M100 24m8.4 8.4l2.8 2.8\" stroke=\"#f5b942\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M100 24m0.0 12.0l0.0 4.0\" stroke=\"#f5b942\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M100 24m-8.4 8.4l-2.8 2.8\" stroke=\"#f5b942\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M100 24m-12.0 0.0l-4.0 0.0\" stroke=\"#f5b942\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M100 24m-8.4 -8.4l-2.8 -2.8\" stroke=\"#f5b942\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M100 24m0.0 -12.0l0.0 -4.0\" stroke=\"#f5b942\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M100 24m8.4 -8.4l2.8 -2.8\" stroke=\"#f5b942\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M35.7 98.5 34.5 100.7C35.6 101.2 38.3 102.7 39.2 103.4L40.6 101.1C39.5 100.4 37.2 99.2 35.7 98.5ZM27.6 107.5 27.7 109.3C27.7 109.9 27.4 110 27.1 110C26.8 110 26.1 109.6 26.1 109.2C26.1 108.7 26.7 108 27.6 107.5ZM23.9 99.4 24 102.1C24.6 102.2 25.4 102.2 26.7 102.2L27.5 102.2V103.3L27.6 104.8C25.2 105.8 23.3 107.6 23.3 109.3C23.3 111.5 26 113.2 28 113.2C29.4 113.2 30.3 112.5 30.3 109.8L30.3 106.5C31.3 106.2 32.5 106.1 33.5 106.1C35.1 106.1 36 106.8 36 107.9C36 109 35 109.7 33.5 110C32.9 110.1 32.1 110.1 31.1 110.1L32.2 113.1C33 113 33.9 113 34.8 112.8C38 111.9 39 110.1 39 107.9C39 105.1 36.6 103.5 33.6 103.5C32.6 103.5 31.4 103.7 30.2 103.9V103.2L30.2 102C31.4 101.9 32.6 101.7 33.6 101.4L33.6 98.6C32.6 98.9 31.5 99.1 30.3 99.2L30.4 98.3C30.4 97.8 30.5 96.8 30.6 96.4H27.4C27.5 96.8 27.5 97.9 27.5 98.3V99.5L26.6 99.5C26 99.5 25.1 99.5 23.9 99.4ZM46.7 97.2 43.5 97C43.5 97.7 43.4 98.5 43.3 99.1C43.1 100.5 42.6 104.1 42.6 107C42.6 109.6 42.9 111.8 43.3 113.1L45.9 112.9C45.9 112.6 45.9 112.3 45.9 112.1C45.9 111.9 46 111.4 46 111.2C46.3 110.1 46.8 108.1 47.4 106.4L46 105.3C45.8 105.9 45.5 106.2 45.3 106.8C45.3 106.7 45.3 106.4 45.3 106.4C45.3 104.6 45.9 100.2 46.2 99.2C46.2 98.8 46.5 97.7 46.7 97.2ZM53 108.6V108.8C53 109.8 52.7 110.3 51.8 110.3C51 110.3 50.3 110.1 50.3 109.4C50.3 108.8 50.9 108.5 51.8 108.5C52.2 108.5 52.6 108.5 53 108.6ZM55.9 97H52.6C52.7 97.4 52.8 98 52.8 98.3L52.8 100.2L51.7 100.3C50.6 100.3 49.4 100.2 48.3 100.1L48.4 102.8C49.5 102.9 50.6 102.9 51.8 102.9L52.8 102.9C52.8 104.1 52.9 105.3 53 106.3C52.6 106.3 52.3 106.2 52 106.2C49.3 106.2 47.6 107.6 47.6 109.7C47.6 111.9 49.4 113 52 113C54.5 113 55.7 111.9 56 110.1C56.6 110.6 57.3 111.2 58 111.9L59.5 109.5C58.7 108.7 57.5 107.7 55.9 107C55.8 105.9 55.7 104.5 55.7 102.8C56.7 102.7 57.6 102.6 58.5 102.5V99.6C57.6 99.8 56.7 99.9 55.7 100L55.8 98.3C55.8 97.8 55.8 97.4 55.9 97ZM68.2 108.4V108.8C68.2 110 67.8 110.5 66.7 110.5C65.7 110.5 64.8 110.3 64.8 109.4C64.8 108.7 65.5 108.3 66.8 108.3C67.2 108.3 67.7 108.4 68.2 108.4ZM71.1 96.6H67.7C67.8 97.1 67.9 97.9 67.9 99C67.9 99.8 67.9 100.7 67.9 101.9C67.9 102.8 68 104.4 68.1 105.8L67.2 105.8C63.6 105.8 61.8 107.4 61.8 109.6C61.8 112.4 64.2 113.3 67 113.3C70.5 113.3 71.3 111.6 71.3 109.8V109.5C72.8 110.3 74.1 111.4 75.1 112.4L76.9 109.6C75.6 108.4 73.6 107.1 71.2 106.4C71.1 105.2 71 103.8 71 102.8C72.5 102.8 74.6 102.7 76.2 102.6L76.1 99.8C74.6 100 72.4 100 70.9 100.1L70.9 99C71 98.2 71 97.2 71.1 96.6ZM91.6 105.8C91.6 108.6 88.7 110 84 110.5L85.6 113.4C91.1 112.6 94.9 110 94.9 106C94.9 102.8 92.7 101 89.6 101C87.3 101 85.2 101.5 83.8 101.9C83.1 102 82.2 102.1 81.5 102.2L82.4 105.5C83 105.2 83.8 104.9 84.3 104.7C85.2 104.5 87.1 103.8 89.1 103.8C90.8 103.8 91.6 104.8 91.6 105.8ZM84.5 96.4 84 99.2C86.2 99.5 90.5 99.9 92.8 100.1L93.2 97.2C91.2 97.2 86.7 96.9 84.5 96.4Z\" fill=\"#d9703f\" stroke=\"#fff\" stroke-width=\"5\" paint-order=\"stroke\" stroke-linejoin=\"round\"/>"}, {"id": "arigato", "label": "ありがとう", "svg": "<circle cx=\"38\" cy=\"62\" r=\"23.5\" fill=\"#b8562c\"/><circle cx=\"60\" cy=\"52\" r=\"27.5\" fill=\"#b8562c\"/><circle cx=\"82\" cy=\"62\" r=\"23.5\" fill=\"#b8562c\"/><circle cx=\"48\" cy=\"76\" r=\"20.5\" fill=\"#b8562c\"/><circle cx=\"72\" cy=\"77\" r=\"20.5\" fill=\"#b8562c\"/><circle cx=\"38\" cy=\"62\" r=\"20\" fill=\"#fffaf3\"/><circle cx=\"60\" cy=\"52\" r=\"24\" fill=\"#fffaf3\"/><circle cx=\"82\" cy=\"62\" r=\"20\" fill=\"#fffaf3\"/><circle cx=\"48\" cy=\"76\" r=\"17\" fill=\"#fffaf3\"/><circle cx=\"72\" cy=\"77\" r=\"17\" fill=\"#fffaf3\"/><path d=\"M45 66q5-7 10 0\" fill=\"none\" stroke=\"#b8562c\" stroke-width=\"3.2\" stroke-linecap=\"round\"/><path d=\"M65 66q5-7 10 0\" fill=\"none\" stroke=\"#b8562c\" stroke-width=\"3.2\" stroke-linecap=\"round\"/><path d=\"M55 72q5 5 10 0\" fill=\"none\" stroke=\"#b8562c\" stroke-width=\"3\" stroke-linecap=\"round\"/><ellipse cx=\"42\" cy=\"71\" rx=\"5\" ry=\"3.2\" fill=\"#f6a98a\" opacity=\".85\"/><ellipse cx=\"78\" cy=\"71\" rx=\"5\" ry=\"3.2\" fill=\"#f6a98a\" opacity=\".85\"/><path transform=\"translate(98 30) scale(1.3)\" d=\"M0 3C-1-3-9-2-8 4c1 5 8 8 8 9 0-1 7-4 8-9 1-6-7-7-8-1z\" fill=\"#f07c7c\"/><path transform=\"translate(20 40) scale(0.8)\" d=\"M0 3C-1-3-9-2-8 4c1 5 8 8 8 9 0-1 7-4 8-9 1-6-7-7-8-1z\" fill=\"#f6a98a\"/><path d=\"M30.5 102.7 28 102.1C27.9 102.4 27.9 102.7 27.8 103.1H27.7C26.9 103.1 26.1 103.2 25.4 103.3L25.5 102.1C27.6 102 29.8 101.8 31.4 101.5L31.4 99.1C29.5 99.6 27.8 99.8 25.8 99.9L25.9 99.2C26 98.9 26.1 98.6 26.2 98.2L23.5 98.1C23.5 98.5 23.5 98.9 23.5 99.3L23.4 99.9H23C21.8 99.9 20.3 99.8 19.7 99.7L19.7 102.1C20.6 102.1 21.9 102.2 22.9 102.2H23.2C23.1 102.8 23 103.4 23 104.1C20.6 105.3 18.9 107.5 18.9 109.7C18.9 111.6 20 112.4 21.3 112.4C22.2 112.4 23.1 112.2 23.8 111.8L24 112.4L26.4 111.7L26 110.5C27.2 109.5 28.6 107.8 29.5 105.6C30.4 106 30.8 106.7 30.8 107.6C30.8 109 29.8 110.7 26.4 111.1L27.8 113.2C32.1 112.6 33.4 110.1 33.4 107.7C33.4 105.7 32.1 104.2 30.2 103.5ZM27.2 105.2C26.7 106.3 26.1 107.1 25.4 107.8C25.4 107.1 25.3 106.3 25.3 105.5C25.8 105.3 26.4 105.2 27.2 105.2ZM23.3 109.5C22.8 109.8 22.3 109.9 22 109.9C21.5 109.9 21.3 109.7 21.3 109.2C21.3 108.4 21.9 107.4 23 106.6C23 107.6 23.2 108.6 23.3 109.5ZM40.9 98.2 38.1 98.1C38.1 98.6 38 99.3 37.9 100C37.6 102 37.5 103.9 37.5 105.5C37.5 106.6 37.6 107.7 37.7 108.4L40.2 108.2C40.1 107.5 40.1 106.9 40.1 106.6C40.1 104.3 41.8 101.4 43.7 101.4C44.9 101.4 45.8 102.5 45.8 105.1C45.8 109.2 43.3 110.3 39.4 110.9L41 113.3C45.7 112.4 48.6 110 48.6 105.1C48.6 101.3 46.6 98.9 44.2 98.9C42.4 98.9 41.1 100 40.2 101.1C40.3 100.3 40.7 98.8 40.9 98.2ZM66.9 97.1 65.3 97.7C65.7 98.4 66.3 99.4 66.6 100.1L68.2 99.4C67.9 98.8 67.3 97.7 66.9 97.1ZM52.2 102 52.4 104.8C53 104.7 54 104.5 54.5 104.4L55.6 104.3C55 106.6 53.8 109.8 52.2 112L54.9 113.1C56.4 110.8 57.6 106.6 58.3 104L59.1 103.9C60.2 103.9 60.7 104.1 60.7 105.3C60.7 106.9 60.5 108.9 60.1 109.8C59.8 110.2 59.5 110.4 58.9 110.4C58.5 110.4 57.5 110.2 56.8 110L57.3 112.7C57.9 112.9 58.7 113 59.4 113C60.7 113 61.7 112.6 62.3 111.3C63 109.8 63.3 107.1 63.3 105.1C63.3 102.5 62 101.6 60 101.6L58.9 101.6L59.2 100.3C59.3 99.8 59.4 99.1 59.5 98.6L56.5 98.3C56.5 99.4 56.4 100.5 56.1 101.9C55.4 101.9 54.7 102 54.2 102C53.5 102 52.9 102 52.2 102ZM64.8 97.9 63.2 98.6C63.6 99.1 64 100 64.4 100.6L62.9 101.2C64.1 102.8 65.3 105.8 65.7 107.8L68.3 106.6C67.9 105 66.6 102.1 65.6 100.5L66.1 100.2C65.8 99.6 65.2 98.5 64.8 97.9ZM74.3 98.3 71.7 99.3C72.5 101.1 73.3 102.8 74.1 104.3C72.5 105.5 71.3 106.9 71.3 108.8C71.3 111.9 74 112.9 77.5 112.9C79.8 112.9 81.5 112.7 83 112.5L83.1 109.5C81.4 109.9 79.1 110.1 77.4 110.1C75.3 110.1 74.2 109.6 74.2 108.5C74.2 107.4 75.1 106.5 76.4 105.6C77.9 104.7 79.9 103.7 80.9 103.2C81.6 102.9 82.3 102.6 82.8 102.2L81.4 99.8C80.9 100.2 80.4 100.6 79.7 101C78.9 101.4 77.6 102.1 76.4 102.8C75.7 101.5 75 100 74.3 98.3ZM96.8 106.5C96.8 108.9 94.2 110.2 89.9 110.6L91.4 113.2C96.3 112.6 99.7 110.2 99.7 106.6C99.7 103.8 97.8 102.2 95 102.2C92.9 102.2 91 102.6 89.8 102.9C89.2 103 88.4 103.2 87.7 103.2L88.5 106.2C89 105.9 89.8 105.6 90.3 105.5C91.1 105.3 92.8 104.7 94.6 104.7C96.1 104.7 96.8 105.5 96.8 106.5ZM90.4 98 90 100.5C92 100.8 95.8 101.2 97.8 101.3L98.2 98.8C96.4 98.8 92.4 98.5 90.4 98Z\" fill=\"#d9703f\" stroke=\"#fff\" stroke-width=\"5\" paint-order=\"stroke\" stroke-linejoin=\"round\"/>"}, {"id": "ok", "label": "OK", "svg": "<ellipse cx=\"9\" cy=\"58\" rx=\"8\" ry=\"10.5\" transform=\"rotate(-60 9 58)\" fill=\"#fffaf3\" stroke=\"#b8562c\" stroke-width=\"3.5\"/><ellipse cx=\"111\" cy=\"58\" rx=\"8\" ry=\"10.5\" transform=\"rotate(60 111 58)\" fill=\"#fffaf3\" stroke=\"#b8562c\" stroke-width=\"3.5\"/><circle cx=\"38\" cy=\"62\" r=\"23.5\" fill=\"#b8562c\"/><circle cx=\"60\" cy=\"52\" r=\"27.5\" fill=\"#b8562c\"/><circle cx=\"82\" cy=\"62\" r=\"23.5\" fill=\"#b8562c\"/><circle cx=\"48\" cy=\"76\" r=\"20.5\" fill=\"#b8562c\"/><circle cx=\"72\" cy=\"77\" r=\"20.5\" fill=\"#b8562c\"/><circle cx=\"38\" cy=\"62\" r=\"20\" fill=\"#fffaf3\"/><circle cx=\"60\" cy=\"52\" r=\"24\" fill=\"#fffaf3\"/><circle cx=\"82\" cy=\"62\" r=\"20\" fill=\"#fffaf3\"/><circle cx=\"48\" cy=\"76\" r=\"17\" fill=\"#fffaf3\"/><circle cx=\"72\" cy=\"77\" r=\"17\" fill=\"#fffaf3\"/><circle cx=\"50\" cy=\"64\" r=\"3.6\" fill=\"#b8562c\"/><path d=\"M65 65q5-6 10 0\" fill=\"none\" stroke=\"#b8562c\" stroke-width=\"3.2\" stroke-linecap=\"round\"/><path d=\"M54 71h12q0 9-6 9t-6-9z\" fill=\"#b8562c\"/><path d=\"M56.5 77q3.5-3 7 0q-3.5 3-7 0\" fill=\"#f08a6a\"/><ellipse cx=\"42\" cy=\"71\" rx=\"5\" ry=\"3.2\" fill=\"#f6a98a\" opacity=\".85\"/><ellipse cx=\"78\" cy=\"71\" rx=\"5\" ry=\"3.2\" fill=\"#f6a98a\" opacity=\".85\"/><path transform=\"translate(18 26) scale(1)\" d=\"M0-8L2-2 8 0 2 2 0 8-2 2-8 0-2-2z\" fill=\"#f5b942\"/><path transform=\"translate(104 24) scale(0.8)\" d=\"M0-8L2-2 8 0 2 2 0 8-2 2-8 0-2-2z\" fill=\"#f5b942\"/><path d=\"M46.7 112.3C51.6 112.3 54.9 108.8 54.9 103C54.9 97.1 51.6 93.8 46.7 93.8C41.9 93.8 38.6 97.1 38.6 103C38.6 108.8 41.9 112.3 46.7 112.3ZM46.7 108.6C44.4 108.6 42.9 106.4 42.9 103C42.9 99.5 44.4 97.5 46.7 97.5C49.1 97.5 50.6 99.5 50.6 103C50.6 106.4 49.1 108.6 46.7 108.6ZM58.2 112H62.5V107.3L64.5 104.7L68.7 112H73.4L67 101.3L72.4 94.1H67.7L62.6 101.2H62.5V94.1H58.2ZM76.5 105.5H79.3L79.9 97.4L80.1 93.6H75.8L75.9 97.4ZM77.9 112.3C79.4 112.3 80.5 111.2 80.5 109.7C80.5 108.2 79.4 107 77.9 107C76.5 107 75.4 108.2 75.4 109.7C75.4 111.2 76.5 112.3 77.9 112.3Z\" fill=\"#d9703f\" stroke=\"#fff\" stroke-width=\"5\" paint-order=\"stroke\" stroke-linejoin=\"round\"/>"}, {"id": "ryokai", "label": "りょうかい", "svg": "<ellipse cx=\"110\" cy=\"62\" rx=\"8\" ry=\"10.5\" transform=\"rotate(60 110 62)\" fill=\"#fffaf3\" stroke=\"#b8562c\" stroke-width=\"3.5\"/><circle cx=\"38\" cy=\"62\" r=\"23.5\" fill=\"#b8562c\"/><circle cx=\"60\" cy=\"52\" r=\"27.5\" fill=\"#b8562c\"/><circle cx=\"82\" cy=\"62\" r=\"23.5\" fill=\"#b8562c\"/><circle cx=\"48\" cy=\"76\" r=\"20.5\" fill=\"#b8562c\"/><circle cx=\"72\" cy=\"77\" r=\"20.5\" fill=\"#b8562c\"/><circle cx=\"38\" cy=\"62\" r=\"20\" fill=\"#fffaf3\"/><circle cx=\"60\" cy=\"52\" r=\"24\" fill=\"#fffaf3\"/><circle cx=\"82\" cy=\"62\" r=\"20\" fill=\"#fffaf3\"/><circle cx=\"48\" cy=\"76\" r=\"17\" fill=\"#fffaf3\"/><circle cx=\"72\" cy=\"77\" r=\"17\" fill=\"#fffaf3\"/><circle cx=\"50\" cy=\"64\" r=\"3.6\" fill=\"#b8562c\"/><circle cx=\"70\" cy=\"64\" r=\"3.6\" fill=\"#b8562c\"/><path d=\"M55 72q5 5 10 0\" fill=\"none\" stroke=\"#b8562c\" stroke-width=\"3\" stroke-linecap=\"round\"/><ellipse cx=\"42\" cy=\"71\" rx=\"5\" ry=\"3.2\" fill=\"#f6a98a\" opacity=\".85\"/><ellipse cx=\"78\" cy=\"71\" rx=\"5\" ry=\"3.2\" fill=\"#f6a98a\" opacity=\".85\"/><path d=\"M86 22l8 8 16-18\" fill=\"none\" stroke=\"#5fae7a\" stroke-width=\"6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M21.7 97.4 18.8 97.3C18.8 97.8 18.7 98.6 18.6 99.3C18.3 101.4 18.1 103.4 18.1 105.1C18.1 106.3 18.3 107.5 18.4 108.2L21.1 108C21 107.2 21 106.6 21 106.3C21 103.9 22.7 100.7 24.8 100.7C26 100.7 27 102 27 104.7C27 109 24.3 110.2 20.2 110.8L21.9 113.3C26.8 112.4 29.9 109.9 29.9 104.7C29.9 100.7 27.9 98.2 25.3 98.2C23.4 98.2 22 99.3 21.1 100.4C21.2 99.6 21.6 98 21.7 97.4ZM41 109.7V110C41 110.8 40.6 111.2 39.9 111.2C39.2 111.2 38.6 110.8 38.6 110.4C38.6 109.9 39 109.6 40 109.6C40.3 109.6 40.6 109.7 41 109.7ZM43.5 100.4H40.6C40.7 100.8 40.8 101.6 40.8 102.4C40.8 103 40.8 104.1 40.8 104.8C40.8 105.5 40.8 106.5 40.9 107.5L40.3 107.5C37.7 107.5 36.1 108.7 36.1 110.5C36.1 112.6 38.1 113.6 40.3 113.6C42.9 113.6 43.7 112.3 43.7 110.9V110.8C44.7 111.5 45.6 112.3 46.3 113L47.8 110.7C46.9 109.8 45.4 108.7 43.5 108C43.5 107 43.4 106 43.4 105.3C44.6 105.3 46.3 105.2 47.4 105.1L47.3 102.7C46.2 102.9 44.6 102.9 43.4 103V102.4C43.4 101.7 43.5 100.8 43.5 100.4ZM63 106.2C63 108.8 60.2 110.1 55.7 110.6L57.2 113.3C62.4 112.6 66.1 110.1 66.1 106.3C66.1 103.3 64 101.6 61 101.6C58.9 101.6 56.9 102.1 55.5 102.4C54.9 102.5 54 102.7 53.4 102.7L54.2 105.8C54.7 105.6 55.6 105.3 56.1 105.1C56.9 104.9 58.7 104.3 60.6 104.3C62.2 104.3 63 105.2 63 106.2ZM56.2 97.2 55.8 99.8C57.8 100.2 61.9 100.6 64.1 100.7L64.5 98C62.5 98 58.3 97.7 56.2 97.2ZM83.8 99.2 81.1 100.3C82.4 102 83.6 105.3 84.1 107.4L86.9 106.1C86.3 104.3 84.9 100.9 83.8 99.2ZM69.8 101.2 70 104.2C70.6 104.1 71.7 103.9 72.3 103.8L73.4 103.7C72.7 106.1 71.5 109.6 69.8 111.9L72.7 113C74.2 110.5 75.6 106.2 76.3 103.3L77.1 103.3C78.3 103.3 78.8 103.5 78.8 104.8C78.8 106.5 78.6 108.6 78.1 109.5C77.9 109.9 77.5 110.1 76.9 110.1C76.5 110.1 75.4 109.9 74.7 109.8L75.2 112.6C75.8 112.8 76.7 112.9 77.4 112.9C78.8 112.9 79.9 112.4 80.5 111.1C81.3 109.6 81.5 106.6 81.5 104.5C81.5 101.8 80.1 100.8 78.1 100.8L76.8 100.9L77.2 99.4C77.3 98.9 77.4 98.2 77.5 97.7L74.3 97.3C74.3 98.5 74.2 99.7 74 101.1C73.2 101.2 72.4 101.2 71.9 101.2C71.2 101.3 70.5 101.3 69.8 101.2ZM92 99 88.7 98.9C88.8 99.6 88.9 100.3 88.9 100.9C88.9 102 88.9 104.1 89.1 105.8C89.6 110.7 91.3 112.5 93.5 112.5C95 112.5 96.2 111.4 97.4 108.2L95.2 105.5C95 106.7 94.3 109 93.5 109C92.5 109 92.1 107.3 91.9 105C91.8 103.8 91.8 102.6 91.8 101.4C91.8 100.9 91.9 99.7 92 99ZM100.8 99.3 98.1 100.2C100.2 102.5 101 107.2 101.3 110L104.2 108.8C104 106.3 102.6 101.4 100.8 99.3Z\" fill=\"#d9703f\" stroke=\"#fff\" stroke-width=\"5\" paint-order=\"stroke\" stroke-linejoin=\"round\"/>"}, {"id": "otsukare", "label": "おつかれさま", "svg": "<circle cx=\"38\" cy=\"62\" r=\"23.5\" fill=\"#b8562c\"/><circle cx=\"60\" cy=\"52\" r=\"27.5\" fill=\"#b8562c\"/><circle cx=\"82\" cy=\"62\" r=\"23.5\" fill=\"#b8562c\"/><circle cx=\"48\" cy=\"76\" r=\"20.5\" fill=\"#b8562c\"/><circle cx=\"72\" cy=\"77\" r=\"20.5\" fill=\"#b8562c\"/><circle cx=\"38\" cy=\"62\" r=\"20\" fill=\"#fffaf3\"/><circle cx=\"60\" cy=\"52\" r=\"24\" fill=\"#fffaf3\"/><circle cx=\"82\" cy=\"62\" r=\"20\" fill=\"#fffaf3\"/><circle cx=\"48\" cy=\"76\" r=\"17\" fill=\"#fffaf3\"/><circle cx=\"72\" cy=\"77\" r=\"17\" fill=\"#fffaf3\"/><path d=\"M45 66q5-7 10 0\" fill=\"none\" stroke=\"#b8562c\" stroke-width=\"3.2\" stroke-linecap=\"round\"/><path d=\"M65 66q5-7 10 0\" fill=\"none\" stroke=\"#b8562c\" stroke-width=\"3.2\" stroke-linecap=\"round\"/><path d=\"M57 73q3 3 6 0\" fill=\"none\" stroke=\"#b8562c\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><ellipse cx=\"42\" cy=\"71\" rx=\"5\" ry=\"3.2\" fill=\"#f6a98a\" opacity=\".85\"/><ellipse cx=\"78\" cy=\"71\" rx=\"5\" ry=\"3.2\" fill=\"#f6a98a\" opacity=\".85\"/><path d=\"M86 52h20v8q0 9-10 9t-10-9z\" fill=\"#fff\" stroke=\"#b8562c\" stroke-width=\"3\"/><path d=\"M106 56q6 0 4 6\" fill=\"none\" stroke=\"#b8562c\" stroke-width=\"3\"/><path d=\"M92 46q-3-5 0-9M99 46q-3-5 0-9\" fill=\"none\" stroke=\"#c9b6a6\" stroke-width=\"2.5\" stroke-linecap=\"round\"/><path d=\"M25.8 101.3 24.8 103.1C25.8 103.5 27.9 104.7 28.6 105.2L29.7 103.4C28.8 102.8 27 101.9 25.8 101.3ZM19.4 108.4 19.5 109.9C19.5 110.4 19.3 110.4 19 110.4C18.8 110.4 18.2 110.1 18.2 109.8C18.2 109.4 18.7 108.9 19.4 108.4ZM16.5 102 16.5 104.2C17.1 104.3 17.7 104.3 18.7 104.3L19.4 104.3V105.1L19.4 106.3C17.5 107.1 16 108.5 16 109.9C16 111.6 18.1 112.9 19.8 112.9C20.8 112.9 21.6 112.4 21.6 110.3L21.5 107.7C22.4 107.4 23.3 107.3 24.1 107.3C25.3 107.3 26.1 107.9 26.1 108.7C26.1 109.7 25.2 110.2 24.1 110.4C23.6 110.5 22.9 110.5 22.2 110.5L23 112.9C23.7 112.8 24.4 112.8 25.1 112.6C27.6 112 28.5 110.5 28.5 108.8C28.5 106.5 26.5 105.3 24.1 105.3C23.4 105.3 22.4 105.4 21.5 105.6V105.1L21.5 104.1C22.4 104 23.4 103.8 24.2 103.7L24.1 101.4C23.4 101.6 22.5 101.8 21.6 101.9L21.6 101.2C21.6 100.8 21.7 100 21.8 99.7H19.3C19.3 100 19.4 100.9 19.4 101.2V102.1L18.7 102.1C18.1 102.1 17.4 102.1 16.5 102ZM30.6 103.6 31.7 106.1C33.5 105.3 36.8 103.9 38.9 103.9C40.6 103.9 41.5 104.9 41.5 106.2C41.5 108.6 38.4 109.7 34.3 109.8L35.4 112.2C41 112 44.1 109.5 44.1 106.2C44.1 103.3 41.9 101.7 39 101.7C36.8 101.7 33.7 102.8 32.6 103.1C32.1 103.2 31.2 103.5 30.6 103.6ZM57.3 101.4 55.1 102.3C56.2 103.7 57.2 106.4 57.6 108.1L59.9 107.1C59.4 105.6 58.2 102.7 57.3 101.4ZM45.7 103 45.9 105.5C46.4 105.4 47.2 105.3 47.7 105.2L48.6 105.1C48.1 107.1 47.1 110 45.7 111.9L48.1 112.8C49.3 110.8 50.5 107.1 51.1 104.8L51.8 104.8C52.7 104.8 53.2 104.9 53.2 106C53.2 107.4 53 109.1 52.6 109.9C52.4 110.3 52.1 110.5 51.6 110.5C51.2 110.5 50.3 110.3 49.8 110.1L50.1 112.5C50.7 112.6 51.4 112.7 52 112.7C53.2 112.7 54.1 112.4 54.6 111.3C55.2 110 55.4 107.5 55.4 105.7C55.4 103.5 54.3 102.7 52.6 102.7L51.5 102.7L51.8 101.5C51.9 101.1 52 100.5 52.1 100.1L49.4 99.8C49.5 100.7 49.4 101.8 49.1 102.9C48.5 103 47.9 103 47.4 103C46.8 103 46.2 103.1 45.7 103ZM63.9 101.2 63.9 102.2C63.3 102.2 62.8 102.3 62.4 102.3C61.7 102.4 61.4 102.4 60.9 102.4L61.1 104.7L63.7 104.3L63.7 105.1C62.8 106.4 61.4 108.2 60.5 109.3L61.9 111.3C62.3 110.7 62.9 109.8 63.5 109L63.5 111.6C63.5 111.9 63.4 112.5 63.4 112.9H65.9C65.8 112.5 65.8 111.8 65.8 111.6C65.7 110.1 65.7 108.7 65.7 107.5L65.7 106.6C66.8 105.3 68.4 104 69.4 104C70 104 70.3 104.3 70.3 105C70.3 106.3 69.8 108.4 69.8 110C69.8 111.6 70.6 112.5 71.8 112.5C73.1 112.5 74 112 74.6 111.4L74.4 108.8C73.7 109.5 73.1 109.8 72.6 109.8C72.3 109.8 72.1 109.6 72.1 109.3C72.1 107.7 72.6 105.7 72.6 104.2C72.6 102.9 71.8 101.8 70.1 101.8C68.7 101.8 67 102.9 65.9 103.9V103.9C66.2 103.5 66.5 102.9 66.7 102.7L66.1 101.9C66.2 101 66.4 100.2 66.5 99.8L63.8 99.7C63.9 100.2 63.9 100.7 63.9 101.2ZM80.4 107.1 78.1 106.6C77.6 107.7 77.3 108.5 77.3 109.5C77.3 111.7 79.3 113 82.5 113C84.4 113 85.8 112.8 86.6 112.7L86.7 110.4C85.7 110.6 84.3 110.7 82.7 110.7C80.7 110.7 79.7 110.2 79.7 109.1C79.7 108.5 79.9 107.8 80.4 107.1ZM77 101.8 77 104.1C79.7 104.3 81.8 104.3 83.5 104.2C83.9 105 84.3 105.9 84.7 106.5C84.3 106.5 83.3 106.4 82.7 106.3L82.5 108.3C83.8 108.4 85.8 108.6 86.7 108.8L87.8 107.1C87.5 106.8 87.2 106.4 86.9 106C86.6 105.6 86.2 104.8 85.8 103.9C86.7 103.8 87.5 103.6 88.2 103.4L87.9 101.1C87 101.4 86 101.6 85 101.8C84.7 101.1 84.5 100.4 84.4 99.6L81.9 99.8C82.1 100.4 82.3 101 82.5 101.3L82.7 102C81.1 102.1 79.3 102.1 77 101.8ZM96.9 109.6 97 110C97 110.8 96.5 111 95.8 111C95 111 94.5 110.7 94.5 110.2C94.5 109.8 95 109.5 95.8 109.5C96.2 109.5 96.6 109.5 96.9 109.6ZM92.6 104.3 92.6 106.4C93.6 106.5 95.3 106.6 96.1 106.6H96.8L96.9 107.7L96.1 107.6C93.7 107.6 92.3 108.8 92.3 110.4C92.3 112 93.6 113 96.1 113C98.1 113 99.3 112.1 99.3 110.7V110.4C100.3 110.9 101.2 111.6 101.9 112.3L103.2 110.3C102.4 109.6 101 108.6 99.1 108.1L99 106.6C100.5 106.5 101.6 106.4 102.9 106.3L102.9 104.2C101.7 104.3 100.5 104.4 99 104.5L99 103.3C100.5 103.2 101.8 103.1 102.7 103L102.7 100.9C101.4 101.1 100.2 101.2 99 101.3L99.1 100.8C99.1 100.5 99.1 100.1 99.2 99.7H96.7C96.8 100.1 96.8 100.6 96.8 100.8V101.3H96.3C95.4 101.3 93.8 101.2 92.7 101L92.7 103.1C93.7 103.2 95.4 103.3 96.3 103.3H96.8L96.8 104.6H96.1C95.4 104.6 93.5 104.5 92.6 104.3Z\" fill=\"#d9703f\" stroke=\"#fff\" stroke-width=\"5\" paint-order=\"stroke\" stroke-linejoin=\"round\"/>"}, {"id": "gomen", "label": "ごめんね", "svg": "<ellipse cx=\"20\" cy=\"82\" rx=\"8\" ry=\"10.5\" transform=\"rotate(-30 20 82)\" fill=\"#fffaf3\" stroke=\"#b8562c\" stroke-width=\"3.5\"/><ellipse cx=\"100\" cy=\"82\" rx=\"8\" ry=\"10.5\" transform=\"rotate(30 100 82)\" fill=\"#fffaf3\" stroke=\"#b8562c\" stroke-width=\"3.5\"/><circle cx=\"38\" cy=\"64\" r=\"23.5\" fill=\"#b8562c\"/><circle cx=\"60\" cy=\"54\" r=\"27.5\" fill=\"#b8562c\"/><circle cx=\"82\" cy=\"64\" r=\"23.5\" fill=\"#b8562c\"/><circle cx=\"48\" cy=\"78\" r=\"20.5\" fill=\"#b8562c\"/><circle cx=\"72\" cy=\"79\" r=\"20.5\" fill=\"#b8562c\"/><circle cx=\"38\" cy=\"64\" r=\"20\" fill=\"#fffaf3\"/><circle cx=\"60\" cy=\"54\" r=\"24\" fill=\"#fffaf3\"/><circle cx=\"82\" cy=\"64\" r=\"20\" fill=\"#fffaf3\"/><circle cx=\"48\" cy=\"78\" r=\"17\" fill=\"#fffaf3\"/><circle cx=\"72\" cy=\"79\" r=\"17\" fill=\"#fffaf3\"/><circle cx=\"50\" cy=\"65\" r=\"3.2\" fill=\"#b8562c\"/><circle cx=\"70\" cy=\"65\" r=\"3.2\" fill=\"#b8562c\"/><path d=\"M44 59L53 55M76 59L67 55\" stroke=\"#b8562c\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><path d=\"M54 74q1.5-3 3 0t3 0 3 0 3 0\" fill=\"none\" stroke=\"#b8562c\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><ellipse cx=\"42\" cy=\"71\" rx=\"5\" ry=\"3.2\" fill=\"#f6a98a\" opacity=\".85\"/><ellipse cx=\"78\" cy=\"71\" rx=\"5\" ry=\"3.2\" fill=\"#f6a98a\" opacity=\".85\"/><path d=\"M92 40q5 8 0 11q-5-3 0-11z\" fill=\"#8fc3e8\"/><path d=\"M27.6 106.4 24.5 106.1C24.4 106.8 24.2 107.7 24.2 108.9C24.2 111.6 26.3 113.2 30.9 113.2C33.6 113.2 35.8 113 37.6 112.6L37.6 109.3C35.8 109.8 33.4 110.1 30.8 110.1C28.3 110.1 27.3 109.3 27.3 108.2C27.3 107.6 27.4 107 27.6 106.4ZM39.3 95.3 37.5 96C38 96.8 38.6 97.9 39 98.7L40.8 97.9C40.5 97.3 39.8 96 39.3 95.3ZM37 96.2 35.2 97C35.4 97.3 35.6 97.7 35.9 98.1C34.4 98.2 32.4 98.3 30.8 98.3C28.7 98.3 26.9 98.3 25.5 98.1V101.2C27.1 101.3 28.7 101.4 30.8 101.4C32.6 101.4 35.1 101.3 36.5 101.2V99.3L36.6 99.6L38.4 98.8C38.1 98.2 37.4 96.9 37 96.2ZM50.4 102C50.1 103.1 49.6 104.3 49.1 105.4C48.7 104.7 48.3 103.8 48 102.9C48.7 102.5 49.5 102.2 50.4 102ZM46.5 97.5 43.4 98.4C43.8 99.2 44.1 99.8 44.3 100.5L44.7 102C43.1 103.5 42 105.9 42 108C42 110.6 43.6 112 45.3 112C46.7 112 47.6 111.6 49 110.2L49.5 110.8L51.8 108.9C51.5 108.6 51.2 108.3 50.8 107.9C51.9 106.3 52.7 104.2 53.3 102.1C54.9 102.7 55.9 104.1 55.9 106C55.9 108 54.5 110.2 50.3 110.6L52 113.3C55.9 112.6 58.9 110.3 58.9 106.1C58.9 102.8 56.9 100.3 54 99.6L54.1 99.2C54.2 98.6 54.4 97.5 54.6 97L51.4 96.7C51.4 97.1 51.4 98.1 51.3 98.7L51.1 99.3C49.8 99.4 48.5 99.8 47.2 100.4L46.9 99.4C46.7 98.8 46.6 98.2 46.5 97.5ZM47.3 107.9C46.7 108.6 46.1 109 45.6 109C45 109 44.7 108.5 44.7 107.8C44.7 106.8 45.1 105.7 45.8 104.7C46.2 105.9 46.8 107 47.3 107.9ZM71.3 97.9 68 96.6C67.6 97.5 67.2 98.2 67 98.8C65.9 100.6 62.2 108.3 60.8 112.1L64.1 113.2C64.4 112.1 64.9 110.1 65.4 109C66 107.4 66.9 106.2 68.1 106.2C68.7 106.2 69 106.6 69 107.1C69.1 107.8 69.1 109.4 69.2 110.3C69.3 111.8 70.4 113.1 72.6 113.1C75.6 113.1 77.4 110.9 78.4 107.5L75.9 105.5C75.3 108 74.4 109.9 73.1 109.9C72.5 109.9 72.1 109.7 72 109.1C71.9 108.3 72 106.8 71.9 106.1C71.8 104.5 71 103.5 69.5 103.5C68.9 103.5 68.3 103.6 67.7 103.8C68.6 102.2 69.7 100.1 70.7 98.8C70.9 98.5 71.1 98.1 71.3 97.9ZM84 98.3 83.9 99.6C83.2 99.7 82.5 99.7 82 99.8C81.2 99.8 80.7 99.8 80.1 99.8L80.4 102.7L83.7 102.3L83.6 103.3C82.5 105 80.7 107.2 79.6 108.6L81.4 111.1C82 110.4 82.7 109.2 83.4 108.2L83.4 111.5C83.4 111.8 83.4 112.6 83.3 113.1H86.5C86.4 112.6 86.3 111.8 86.3 111.5C86.2 109.6 86.2 107.8 86.2 106.3L86.2 104.8C87.7 103.2 89.5 101.6 91.2 101.6C92.6 101.6 93.4 102.9 93.4 104.7C93.4 105.3 93.4 105.9 93.3 106.5C92.7 106.3 92.1 106.2 91.5 106.2C89 106.2 87.4 107.6 87.4 109.4C87.4 111.7 89.1 112.7 91.4 112.7C93.3 112.7 94.5 111.9 95.2 110.5C95.6 110.9 96 111.4 96.4 111.9L97.9 109.5C97.3 108.8 96.7 108.3 96 107.8C96.2 106.9 96.2 105.9 96.2 104.8C96.2 101.2 94.5 98.9 91.7 98.9C90 98.9 88.2 100 86.8 101.2L87.5 100.2L86.8 99.2C86.9 98.1 87.1 97.1 87.2 96.5L83.9 96.4C84 97.1 84 97.7 84 98.3ZM92.8 108.8C92.4 109.6 91.9 110.1 91.2 110.1C90.5 110.1 89.9 109.9 89.9 109.3C89.9 108.8 90.5 108.5 91.2 108.5C91.7 108.5 92.2 108.6 92.8 108.8Z\" fill=\"#d9703f\" stroke=\"#fff\" stroke-width=\"5\" paint-order=\"stroke\" stroke-linejoin=\"round\"/>"}, {"id": "ureshii", "label": "うれしい", "svg": "<ellipse cx=\"9\" cy=\"50\" rx=\"8\" ry=\"10.5\" transform=\"rotate(-45 9 50)\" fill=\"#fffaf3\" stroke=\"#b8562c\" stroke-width=\"3.5\"/><ellipse cx=\"111\" cy=\"50\" rx=\"8\" ry=\"10.5\" transform=\"rotate(45 111 50)\" fill=\"#fffaf3\" stroke=\"#b8562c\" stroke-width=\"3.5\"/><circle cx=\"38\" cy=\"60\" r=\"23.5\" fill=\"#b8562c\"/><circle cx=\"60\" cy=\"50\" r=\"27.5\" fill=\"#b8562c\"/><circle cx=\"82\" cy=\"60\" r=\"23.5\" fill=\"#b8562c\"/><circle cx=\"48\" cy=\"74\" r=\"20.5\" fill=\"#b8562c\"/><circle cx=\"72\" cy=\"75\" r=\"20.5\" fill=\"#b8562c\"/><circle cx=\"38\" cy=\"60\" r=\"20\" fill=\"#fffaf3\"/><circle cx=\"60\" cy=\"50\" r=\"24\" fill=\"#fffaf3\"/><circle cx=\"82\" cy=\"60\" r=\"20\" fill=\"#fffaf3\"/><circle cx=\"48\" cy=\"74\" r=\"17\" fill=\"#fffaf3\"/><circle cx=\"72\" cy=\"75\" r=\"17\" fill=\"#fffaf3\"/><path d=\"M45 66q5-7 10 0\" fill=\"none\" stroke=\"#b8562c\" stroke-width=\"3.2\" stroke-linecap=\"round\"/><path d=\"M65 66q5-7 10 0\" fill=\"none\" stroke=\"#b8562c\" stroke-width=\"3.2\" stroke-linecap=\"round\"/><path d=\"M54 71h12q0 9-6 9t-6-9z\" fill=\"#b8562c\"/><path d=\"M56.5 77q3.5-3 7 0q-3.5 3-7 0\" fill=\"#f08a6a\"/><ellipse cx=\"42\" cy=\"71\" rx=\"5\" ry=\"3.2\" fill=\"#f6a98a\" opacity=\".85\"/><ellipse cx=\"78\" cy=\"71\" rx=\"5\" ry=\"3.2\" fill=\"#f6a98a\" opacity=\".85\"/><path transform=\"translate(18 34) scale(1.3)\" d=\"M0-8L2-2 8 0 2 2 0 8-2 2-8 0-2-2z\" fill=\"#f5b942\"/><path transform=\"translate(102 28) scale(1)\" d=\"M0-8L2-2 8 0 2 2 0 8-2 2-8 0-2-2z\" fill=\"#f5b942\"/><path transform=\"translate(100 52) scale(0.9)\" d=\"M0 3C-1-3-9-2-8 4c1 5 8 8 8 9 0-1 7-4 8-9 1-6-7-7-8-1z\" fill=\"#f07c7c\"/><path d=\"M27 106.2C27 108.8 24.2 110.1 19.7 110.6L21.2 113.3C26.4 112.6 30.1 110.1 30.1 106.3C30.1 103.3 28 101.6 25 101.6C22.9 101.6 20.9 102.1 19.5 102.4C18.9 102.5 18 102.7 17.4 102.7L18.2 105.8C18.7 105.6 19.6 105.3 20.1 105.1C20.9 104.9 22.7 104.3 24.6 104.3C26.2 104.3 27 105.2 27 106.2ZM20.2 97.2 19.8 99.8C21.8 100.2 25.9 100.6 28.1 100.7L28.5 98C26.5 98 22.3 97.7 20.2 97.2ZM37.7 99 37.6 100.2C37 100.3 36.3 100.4 35.8 100.4C35.1 100.4 34.6 100.4 34 100.4L34.3 103.2L37.5 102.8L37.4 103.8C36.3 105.3 34.6 107.5 33.6 108.7L35.3 111.1C35.8 110.5 36.5 109.4 37.2 108.4L37.1 111.5C37.1 111.8 37.1 112.6 37.1 113H40.1C40 112.6 39.9 111.8 39.9 111.5C39.8 109.8 39.8 108 39.8 106.6L39.8 105.5C41.2 104 43 102.4 44.3 102.4C45 102.4 45.4 102.8 45.4 103.6C45.4 105.2 44.7 107.7 44.7 109.6C44.7 111.5 45.7 112.6 47.1 112.6C48.7 112.6 49.8 112 50.6 111.3L50.2 108.2C49.5 109 48.7 109.4 48.1 109.4C47.8 109.4 47.6 109.2 47.6 108.8C47.6 106.9 48.1 104.5 48.1 102.6C48.1 101 47.2 99.8 45.1 99.8C43.4 99.8 41.5 101.1 40.1 102.3V102.2C40.4 101.8 40.8 101.1 41 100.8L40.3 99.9C40.5 98.8 40.6 97.9 40.8 97.3L37.6 97.2C37.7 97.9 37.7 98.4 37.7 99ZM58 97.6 54.5 97.5C54.7 98.4 54.8 99.3 54.8 100.3C54.8 101.7 54.6 106.5 54.6 108.8C54.6 111.9 56.6 113.3 59.7 113.3C63.9 113.3 66.6 110.8 67.7 109.1L65.7 106.7C64.4 108.7 62.5 110.3 59.7 110.3C58.5 110.3 57.5 109.8 57.5 108.1C57.5 106.1 57.6 102.2 57.7 100.3C57.8 99.5 57.9 98.4 58 97.6ZM74 99 70.7 98.9C70.8 99.6 70.9 100.3 70.9 100.9C70.9 102 70.9 104.1 71.1 105.8C71.6 110.7 73.3 112.5 75.5 112.5C77 112.5 78.2 111.4 79.4 108.2L77.2 105.5C77 106.7 76.3 109 75.5 109C74.5 109 74.1 107.3 73.9 105C73.8 103.8 73.8 102.6 73.8 101.4C73.8 100.9 73.9 99.7 74 99ZM82.8 99.3 80.1 100.2C82.2 102.5 83 107.2 83.3 110L86.2 108.8C86 106.3 84.6 101.4 82.8 99.3ZM94.9 107.2H97.1L97.7 101.5L97.8 98.5H94.2L94.3 101.5ZM96 112.2C97.1 112.2 97.8 111.4 97.8 110.4C97.8 109.3 97.1 108.6 96 108.6C94.9 108.6 94.2 109.3 94.2 110.4C94.2 111.4 94.9 112.2 96 112.2Z\" fill=\"#d9703f\" stroke=\"#fff\" stroke-width=\"5\" paint-order=\"stroke\" stroke-linejoin=\"round\"/>"}, {"id": "e", "label": "えっ", "svg": "<circle cx=\"38\" cy=\"62\" r=\"23.5\" fill=\"#b8562c\"/><circle cx=\"60\" cy=\"52\" r=\"27.5\" fill=\"#b8562c\"/><circle cx=\"82\" cy=\"62\" r=\"23.5\" fill=\"#b8562c\"/><circle cx=\"48\" cy=\"76\" r=\"20.5\" fill=\"#b8562c\"/><circle cx=\"72\" cy=\"77\" r=\"20.5\" fill=\"#b8562c\"/><circle cx=\"38\" cy=\"62\" r=\"20\" fill=\"#fffaf3\"/><circle cx=\"60\" cy=\"52\" r=\"24\" fill=\"#fffaf3\"/><circle cx=\"82\" cy=\"62\" r=\"20\" fill=\"#fffaf3\"/><circle cx=\"48\" cy=\"76\" r=\"17\" fill=\"#fffaf3\"/><circle cx=\"72\" cy=\"77\" r=\"17\" fill=\"#fffaf3\"/><circle cx=\"50\" cy=\"64\" r=\"5.5\" fill=\"#b8562c\"/><circle cx=\"51.8\" cy=\"62.2\" r=\"1.8\" fill=\"#fff\"/><circle cx=\"70\" cy=\"64\" r=\"5.5\" fill=\"#b8562c\"/><circle cx=\"71.8\" cy=\"62.2\" r=\"1.8\" fill=\"#fff\"/><ellipse cx=\"60\" cy=\"74\" rx=\"3.4\" ry=\"4.4\" fill=\"#b8562c\"/><path d=\"M103.4 33.5H106.1L106.8 25.4L106.9 21.6H102.6L102.8 25.4ZM104.8 40.3C106.2 40.3 107.3 39.2 107.3 37.7C107.3 36.2 106.2 35 104.8 35C103.3 35 102.2 36.2 102.2 37.7C102.2 39.2 103.3 40.3 104.8 40.3ZM113.8 33.5H117.5C117.2 30.4 121.3 29.4 121.3 26C121.3 22.7 119 21.3 116 21.3C113.8 21.3 112 22.3 110.7 23.8L113 26C113.8 25.2 114.4 24.7 115.4 24.7C116.4 24.7 117.2 25.2 117.2 26.3C117.2 28.3 113.2 29.8 113.8 33.5ZM115.6 40.3C117.1 40.3 118.1 39.2 118.1 37.7C118.1 36.2 117.1 35 115.6 35C114.1 35 113.1 36.2 113.1 37.7C113.1 39.2 114.1 40.3 115.6 40.3Z\" fill=\"#d9703f\" transform=\"rotate(12 100 40)\"/><path d=\"M20 38l6 4M16 50h7M22 28l5 6\" stroke=\"#b8562c\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><path d=\"M27.9 96.4 27.5 99C29.7 99.4 33.4 99.8 35.5 99.9L35.8 97.2C33.8 97.1 30.1 96.7 27.9 96.4ZM36.6 102.7 35 100.8C34.8 100.9 34.2 101 33.8 101.1C32.1 101.3 27.9 101.4 27.1 101.4C26.4 101.4 25.6 101.4 25.2 101.3L25.4 104.5C25.8 104.4 26.5 104.3 27.1 104.3C28.2 104.2 29.9 104 31.2 104C29.5 105.8 26.4 108.9 25.3 110C24.7 110.6 24.1 111.1 23.7 111.4L26.4 113.3C27.9 111.5 29 110.3 29.6 109.6C30 109.1 30.4 108.8 30.7 108.8C31 108.8 31.4 109 31.7 109.7C31.8 110.1 32 110.9 32.2 111.4C32.7 112.6 33.7 113.1 35.6 113.1C36.6 113.1 38.6 112.9 39.4 112.8L39.6 109.8C38.6 110 37.4 110.1 35.8 110.1C35.2 110.1 34.8 109.8 34.7 109.3C34.5 108.9 34.3 108.3 34.2 107.8C33.9 107.1 33.6 106.8 33.2 106.5C33 106.4 32.6 106.3 32.5 106.3C32.8 106 34.4 104.6 35.3 103.8C35.7 103.4 36.1 103.1 36.6 102.7ZM43.5 103.7 44.7 106.7C46.6 105.9 50.1 104.4 52.3 104.4C53.8 104.4 54.7 105.3 54.7 106.6C54.7 108.9 51.7 110 47.3 110.1L48.5 113C55 112.6 57.8 109.9 57.8 106.6C57.8 103.6 55.7 101.7 52.6 101.7C50.2 101.7 46.9 102.8 45.7 103.2C45.1 103.3 44.1 103.6 43.5 103.7ZM68.3 106.9H70.7L71.2 100.9L71.4 97.8H67.6L67.8 100.9ZM69.5 112.2C70.6 112.2 71.4 111.4 71.4 110.3C71.4 109.2 70.6 108.4 69.5 108.4C68.4 108.4 67.6 109.2 67.6 110.3C67.6 111.4 68.4 112.2 69.5 112.2ZM86.8 106.9H89.8C89.6 104.4 93.6 104.2 93.6 101.5C93.6 98.8 91.4 97.6 88.6 97.6C86.6 97.6 84.8 98.5 83.6 100L85.5 101.7C86.3 100.8 87.1 100.3 88.2 100.3C89.4 100.3 90.3 100.8 90.3 101.8C90.3 103.5 86.5 104.1 86.8 106.9ZM88.3 112.2C89.4 112.2 90.2 111.4 90.2 110.3C90.2 109.2 89.4 108.4 88.3 108.4C87.2 108.4 86.4 109.2 86.4 110.3C86.4 111.4 87.2 112.2 88.3 112.2Z\" fill=\"#d9703f\" stroke=\"#fff\" stroke-width=\"5\" paint-order=\"stroke\" stroke-linejoin=\"round\"/>"}, {"id": "oyasumi", "label": "おやすみ", "svg": "<circle cx=\"38\" cy=\"64\" r=\"23.5\" fill=\"#b8562c\"/><circle cx=\"60\" cy=\"54\" r=\"27.5\" fill=\"#b8562c\"/><circle cx=\"82\" cy=\"64\" r=\"23.5\" fill=\"#b8562c\"/><circle cx=\"48\" cy=\"78\" r=\"20.5\" fill=\"#b8562c\"/><circle cx=\"72\" cy=\"79\" r=\"20.5\" fill=\"#b8562c\"/><circle cx=\"38\" cy=\"64\" r=\"20\" fill=\"#fffaf3\"/><circle cx=\"60\" cy=\"54\" r=\"24\" fill=\"#fffaf3\"/><circle cx=\"82\" cy=\"64\" r=\"20\" fill=\"#fffaf3\"/><circle cx=\"48\" cy=\"78\" r=\"17\" fill=\"#fffaf3\"/><circle cx=\"72\" cy=\"79\" r=\"17\" fill=\"#fffaf3\"/><path d=\"M45 64q5 5 10 0\" fill=\"none\" stroke=\"#b8562c\" stroke-width=\"3.2\" stroke-linecap=\"round\"/><path d=\"M65 64q5 5 10 0\" fill=\"none\" stroke=\"#b8562c\" stroke-width=\"3.2\" stroke-linecap=\"round\"/><path d=\"M57 73q3 3 6 0\" fill=\"none\" stroke=\"#b8562c\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><ellipse cx=\"42\" cy=\"71\" rx=\"5\" ry=\"3.2\" fill=\"#f6a98a\" opacity=\".85\"/><ellipse cx=\"78\" cy=\"71\" rx=\"5\" ry=\"3.2\" fill=\"#f6a98a\" opacity=\".85\"/><path d=\"M24 22a12 12 0 1 0 10 17a10 10 0 1 1-10-17z\" fill=\"#f5d27a\"/><path d=\"M88.6 40H97.3V37.6H92.1L97.3 29.8V28.1H89.1V30.5H93.8L88.6 38.3Z\" fill=\"#9aa5d6\"/><path d=\"M100.5 26H107V24.2H103.1L107 18.4V17.1H100.8V18.8H104.3L100.5 24.7Z\" fill=\"#9aa5d6\"/><path d=\"M108.4 16H113.2V14.7H110.3L113.2 10.3V9.3H108.6V10.6H111.2L108.4 15Z\" fill=\"#9aa5d6\"/><path d=\"M35.7 98.5 34.5 100.7C35.6 101.2 38.3 102.7 39.2 103.4L40.6 101.1C39.5 100.4 37.2 99.2 35.7 98.5ZM27.6 107.5 27.7 109.3C27.7 109.9 27.4 110 27.1 110C26.8 110 26.1 109.6 26.1 109.2C26.1 108.7 26.7 108 27.6 107.5ZM23.9 99.4 24 102.1C24.6 102.2 25.4 102.2 26.7 102.2L27.5 102.2V103.3L27.6 104.8C25.2 105.8 23.3 107.6 23.3 109.3C23.3 111.5 26 113.2 28 113.2C29.4 113.2 30.3 112.5 30.3 109.8L30.3 106.5C31.3 106.2 32.5 106.1 33.5 106.1C35.1 106.1 36 106.8 36 107.9C36 109 35 109.7 33.5 110C32.9 110.1 32.1 110.1 31.1 110.1L32.2 113.1C33 113 33.9 113 34.8 112.8C38 111.9 39 110.1 39 107.9C39 105.1 36.6 103.5 33.6 103.5C32.6 103.5 31.4 103.7 30.2 103.9V103.2L30.2 102C31.4 101.9 32.6 101.7 33.6 101.4L33.6 98.6C32.6 98.9 31.5 99.1 30.3 99.2L30.4 98.3C30.4 97.8 30.5 96.8 30.6 96.4H27.4C27.5 96.8 27.5 97.9 27.5 98.3V99.5L26.6 99.5C26 99.5 25.1 99.5 23.9 99.4ZM41.5 103.2 42.8 106.1C43.6 105.8 44.7 105.2 46 104.5L46.4 105.4C47.3 107.6 48.4 110.9 49 113.4L52.1 112.6C51.5 110.4 49.9 106.1 49.1 104.2L48.7 103.2C50.6 102.3 52.5 101.6 53.9 101.6C55.1 101.6 55.9 102.3 55.9 103.1C55.9 104.5 54.8 105.1 53.7 105.1C53 105.1 52 104.8 51.1 104.4L51 107.3C51.8 107.6 53 107.8 54 107.8C56.9 107.8 59 106.1 59 103.2C59 100.9 57.1 99 54 99C53.2 99 52.3 99.1 51.4 99.4L52.9 98.3C52.2 97.7 50.8 96.4 50.1 95.9L48 97.4C48.7 97.8 49.8 99 50.5 99.7C49.5 100 48.6 100.4 47.6 100.8L46.8 99.3C46.6 98.9 46.2 98 46 97.6L43 98.8C43.5 99.3 44 100.1 44.3 100.6C44.5 101.1 44.7 101.5 45 102L43.6 102.6C43.3 102.7 42.3 103 41.5 103.2ZM70.1 105.1C70.4 106.5 69.7 107 69.1 107C68.5 107 67.9 106.5 67.9 105.8C67.9 105 68.5 104.6 69.1 104.6C69.5 104.6 69.9 104.8 70.1 105.1ZM61.6 98.7 61.7 101.5C64 101.4 66.8 101.3 69.6 101.2L69.7 102.2L69.2 102.2C67 102.2 65.1 103.6 65.1 105.9C65.1 108.3 67.1 109.5 68.5 109.5L68.8 109.5C67.7 110.4 66.1 110.8 64.5 111.2L66.9 113.6C71.7 112.3 73.3 109 73.3 106.6C73.3 105.6 73 104.6 72.5 103.9L72.5 101.2C74.9 101.2 76.7 101.3 77.8 101.3L77.8 98.6C76.9 98.6 74.3 98.6 72.5 98.6V98.4C72.6 98.1 72.6 96.9 72.7 96.5H69.4C69.4 96.8 69.5 97.5 69.6 98.4L69.6 98.6C67.1 98.7 63.8 98.8 61.6 98.7ZM95.8 102 92.8 101.7C92.9 102.3 92.9 103.1 92.8 104L92.8 104.2C91.7 103.7 90.5 103.4 89.3 103.1C89.9 101.6 90.6 100.1 91 99.3C91.2 99 91.5 98.8 91.8 98.4L89.9 97C89.6 97.2 89 97.3 88.4 97.3C87.5 97.4 85.8 97.5 84.6 97.5C84.2 97.5 83.5 97.4 83 97.4L83.1 100.3C83.6 100.2 84.3 100.2 84.7 100.1C85.6 100.1 86.8 100 87.6 100C87.2 100.8 86.8 101.9 86.3 102.9C82.5 103.2 79.7 105.5 79.7 108.5C79.7 110.6 81.1 111.8 82.9 111.8C84.4 111.8 85.4 111.2 86.2 110C86.8 108.9 87.5 107.2 88.2 105.7C89.6 105.9 91 106.4 92.2 107C91.5 108.6 90.2 110.3 87.4 111.5L89.9 113.5C92.3 112.2 93.7 110.6 94.6 108.6C95.1 109 95.6 109.4 96 109.9L97.4 106.6C96.8 106.3 96.2 105.9 95.5 105.5C95.6 104.4 95.8 103.3 95.8 102ZM85.1 105.6C84.7 106.6 84.3 107.5 83.9 108.1C83.6 108.6 83.4 108.8 83 108.8C82.7 108.8 82.4 108.5 82.4 108C82.4 107.1 83.4 106 85.1 105.6Z\" fill=\"#d9703f\" stroke=\"#fff\" stroke-width=\"5\" paint-order=\"stroke\" stroke-linejoin=\"round\"/>"}, {"id": "matane", "label": "またね", "svg": "<ellipse cx=\"111\" cy=\"48\" rx=\"8\" ry=\"10.5\" transform=\"rotate(40 111 48)\" fill=\"#fffaf3\" stroke=\"#b8562c\" stroke-width=\"3.5\"/><circle cx=\"38\" cy=\"62\" r=\"23.5\" fill=\"#b8562c\"/><circle cx=\"60\" cy=\"52\" r=\"27.5\" fill=\"#b8562c\"/><circle cx=\"82\" cy=\"62\" r=\"23.5\" fill=\"#b8562c\"/><circle cx=\"48\" cy=\"76\" r=\"20.5\" fill=\"#b8562c\"/><circle cx=\"72\" cy=\"77\" r=\"20.5\" fill=\"#b8562c\"/><circle cx=\"38\" cy=\"62\" r=\"20\" fill=\"#fffaf3\"/><circle cx=\"60\" cy=\"52\" r=\"24\" fill=\"#fffaf3\"/><circle cx=\"82\" cy=\"62\" r=\"20\" fill=\"#fffaf3\"/><circle cx=\"48\" cy=\"76\" r=\"17\" fill=\"#fffaf3\"/><circle cx=\"72\" cy=\"77\" r=\"17\" fill=\"#fffaf3\"/><circle cx=\"50\" cy=\"64\" r=\"3.6\" fill=\"#b8562c\"/><circle cx=\"70\" cy=\"64\" r=\"3.6\" fill=\"#b8562c\"/><path d=\"M54 71h12q0 9-6 9t-6-9z\" fill=\"#b8562c\"/><path d=\"M56.5 77q3.5-3 7 0q-3.5 3-7 0\" fill=\"#f08a6a\"/><ellipse cx=\"42\" cy=\"71\" rx=\"5\" ry=\"3.2\" fill=\"#f6a98a\" opacity=\".85\"/><ellipse cx=\"78\" cy=\"71\" rx=\"5\" ry=\"3.2\" fill=\"#f6a98a\" opacity=\".85\"/><path d=\"M114 28q5 5 4 11M116 20q8 8 6 18\" fill=\"none\" stroke=\"#d9703f\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><path d=\"M30.8 108.9 30.8 109.5C30.8 110.5 30.3 110.7 29.3 110.7C28.3 110.7 27.7 110.4 27.7 109.8C27.7 109.2 28.3 108.8 29.4 108.8C29.9 108.8 30.3 108.9 30.8 108.9ZM25.3 102.2 25.3 104.9C26.5 105.1 28.7 105.2 29.7 105.2H30.6L30.7 106.5L29.8 106.5C26.7 106.5 24.9 107.9 24.9 109.9C24.9 112.1 26.6 113.3 29.8 113.3C32.3 113.3 33.7 112.1 33.7 110.3V109.9C35 110.6 36.2 111.5 37.1 112.4L38.8 109.9C37.7 108.9 35.9 107.7 33.6 107L33.5 105.1C35.3 105.1 36.6 105 38.3 104.8L38.3 102.1C36.9 102.3 35.4 102.4 33.4 102.5L33.4 100.9C35.2 100.9 36.9 100.7 38.1 100.5L38.1 97.9C36.4 98.2 34.9 98.3 33.5 98.4L33.5 97.9C33.5 97.4 33.6 96.9 33.6 96.5H30.5C30.6 96.9 30.6 97.5 30.6 97.9V98.5H30C28.9 98.5 26.8 98.3 25.4 98.1L25.4 100.7C26.7 100.9 28.9 101 30 101H30.6L30.6 102.6H29.7C28.9 102.6 26.4 102.5 25.3 102.2ZM51.1 102.4V105.1C52.3 105 53.5 104.9 54.8 104.9C56 104.9 57.2 105 58.1 105.2L58.2 102.4C57 102.3 55.9 102.2 54.8 102.2C53.6 102.2 52.2 102.3 51.1 102.4ZM52.5 107.3 49.7 107C49.6 107.8 49.4 108.8 49.4 109.8C49.4 111.7 51.1 112.9 54.5 112.9C56 112.9 57.3 112.8 58.4 112.6L58.5 109.7C57.1 109.9 55.8 110.1 54.5 110.1C52.8 110.1 52.2 109.6 52.2 108.8C52.2 108.4 52.3 107.8 52.5 107.3ZM45.1 99.4C44.3 99.4 43.7 99.3 42.7 99.2L42.7 102.1C43.4 102.1 44.1 102.2 45.1 102.2L46.1 102.1L45.7 103.5C45 106.1 43.5 110.2 42.4 112.1L45.6 113.1C46.7 110.8 47.9 106.9 48.6 104.3L49.2 101.9C50.4 101.8 51.6 101.5 52.7 101.3V98.4C51.8 98.6 50.8 98.8 49.8 99L49.9 98.7C50 98.2 50.2 97.3 50.3 96.7L46.8 96.4C46.9 96.9 46.9 97.8 46.8 98.6L46.7 99.3C46.1 99.3 45.6 99.4 45.1 99.4ZM65 98.3 64.9 99.6C64.2 99.7 63.5 99.7 63 99.8C62.2 99.8 61.7 99.8 61.1 99.8L61.4 102.7L64.7 102.3L64.6 103.3C63.5 105 61.7 107.2 60.6 108.6L62.4 111.1C63 110.4 63.7 109.2 64.4 108.2L64.4 111.5C64.4 111.8 64.4 112.6 64.3 113.1H67.5C67.4 112.6 67.3 111.8 67.3 111.5C67.2 109.6 67.2 107.8 67.2 106.3L67.2 104.8C68.7 103.2 70.5 101.6 72.2 101.6C73.6 101.6 74.4 102.9 74.4 104.7C74.4 105.3 74.4 105.9 74.3 106.5C73.7 106.3 73.1 106.2 72.5 106.2C70 106.2 68.4 107.6 68.4 109.4C68.4 111.7 70.1 112.7 72.4 112.7C74.3 112.7 75.5 111.9 76.2 110.5C76.6 110.9 77 111.4 77.4 111.9L78.9 109.5C78.3 108.8 77.7 108.3 77 107.8C77.2 106.9 77.2 105.9 77.2 104.8C77.2 101.2 75.5 98.9 72.7 98.9C71 98.9 69.2 100 67.8 101.2L68.5 100.2L67.8 99.2C67.9 98.1 68.1 97.1 68.2 96.5L64.9 96.4C65 97.1 65 97.7 65 98.3ZM73.8 108.8C73.4 109.6 72.9 110.1 72.2 110.1C71.5 110.1 70.9 109.9 70.9 109.3C70.9 108.8 71.5 108.5 72.2 108.5C72.7 108.5 73.2 108.6 73.8 108.8ZM87.3 106.9H89.7L90.2 100.9L90.4 97.8H86.6L86.8 100.9ZM88.5 112.2C89.6 112.2 90.4 111.4 90.4 110.3C90.4 109.2 89.6 108.4 88.5 108.4C87.4 108.4 86.6 109.2 86.6 110.3C86.6 111.4 87.4 112.2 88.5 112.2Z\" fill=\"#d9703f\" stroke=\"#fff\" stroke-width=\"5\" paint-order=\"stroke\" stroke-linejoin=\"round\"/>"}];
+const STAMP_MARK = '⁣STAMP:';
+const isStampText = t => typeof t === 'string' && t.startsWith(STAMP_MARK);
+const stampOf = t => STAMPS.find(x => x.id === String(t).slice(STAMP_MARK.length)) || { id: '', label: 'スタンプ', svg: '' };
+const stampSvg = st => `<svg viewBox="-8 -4 136 128" aria-hidden="true">${st.svg}</svg>`;
+function openStamps(i) {
+  const p = P[i], r = room(p.room); if (!r) return;
+  if (!canPost(r, p.user)) return toast(i, 'このチャットでは発言できません');
+  showSheet(i, `<div class="mhead"><h3 style="margin:0">ゆるくも</h3><button type="button" class="x" data-act="close" aria-label="閉じる">×</button></div>
+    <div class="stgrid">${STAMPS.map(st => `<button type="button" class="stpick" data-stamp="${st.id}" aria-label="${esc(st.label)}を送る">${stampSvg(st)}</button>`).join('')}</div>
+    <p class="hint">タップすると、すぐに送ります。</p>`);
+}
+async function sendStamp(i, id) {
+  const p = P[i], r = room(p.room), st = STAMPS.find(x => x.id === id); if (!r || !st) return;
+  closeSheet(i);
+  const extra = p.replying ? { replyTo: p.replying } : {};
+  if (p.replying) { p.replying = null; }
+  await sendSpecial(i, r.id, STAMP_MARK + id, extra);
+}
+/* ---------- 転送：メッセージや写真を、ほかのチャットへ送る ----------
+   文字はそのまま、写真・動画・ファイルは自分の端末で一度開いてから、送り先のチャットの鍵で暗号化し直して送る
+   （元のチャットの鍵や置き場所は使わないので、送り先の人は元のチャットを見られない） */
 const FWD_MAX = 10;
 // 転送できなければ理由、できれば ''、転送の対象外（通話の記録・アンケート）なら null
 function canForward(m, u) {
@@ -4153,8 +4423,8 @@ function openForward(i, id) {
   const list = forwardTargets(u, m.room);
   showSheet(i, `<h3>転送</h3><div class="fwdprev">${esc(summaryText(tx(m, u), m.sender === u).slice(0, 80))}</div>
     <form class="fwdform" data-id="${m.id}">
-      <label class="sbar">${ic('search')}<input type="search" class="fwdq" placeholder="トークを探す" aria-label="送り先のトークを探す"></label>
-      <div class="fwdlist">${list.map(r => `<label class="fwdrow" data-name="${esc(norm(roomName(r, u)))}"><input type="checkbox" name="to" value="${r.id}">${r.type === 'dm' ? avHtml(partner(r, u), 'av sm') : roomAv(r, u, 'av sm')}<span>${esc(roomName(r, u))}${r.id === m.room ? '<small>（このトーク）</small>' : ''}</span></label>`).join('') || '<p class="hint">送れるトークがありません。</p>'}</div>
+      <label class="sbar">${ic('search')}<input type="search" class="fwdq" placeholder="チャットを探す" aria-label="送り先のチャットを探す"></label>
+      <div class="fwdlist">${list.map(r => `<label class="fwdrow" data-name="${esc(norm(roomName(r, u)))}"><input type="checkbox" name="to" value="${r.id}">${r.type === 'dm' ? avHtml(partner(r, u), 'av sm') : roomAv(r, u, 'av sm')}<span>${esc(roomName(r, u))}${r.id === m.room ? '<small>（このチャット）</small>' : ''}</span></label>`).join('') || '<p class="hint">送れるチャットがありません。</p>'}</div>
       <p class="hint" id="fwdn${i}">送り先を選んでください（${FWD_MAX}件まで）</p>
       <div class="btnrow"><button type="button" data-do="close">キャンセル</button><button type="submit" class="primary" disabled>転送</button></div>
     </form>`);
@@ -4169,7 +4439,7 @@ phones.addEventListener('change', e => {
   if (on.length > FWD_MAX) { t.checked = false; return toast(i, `一度に転送できるのは${FWD_MAX}件までです`); }
   const n = f.querySelectorAll('input[name=to]:checked').length;
   f.querySelector('button[type=submit]').disabled = !n;
-  $('fwdn' + i).textContent = n ? `${n}件のトークに送ります` : `送り先を選んでください（${FWD_MAX}件まで）`;
+  $('fwdn' + i).textContent = n ? `${n}件のチャットに送ります` : `送り先を選んでください（${FWD_MAX}件まで）`;
 });
 async function doForward(i, f) {
   const u = P[i].user, m = msgOf(+f.dataset.id), to = [...f.querySelectorAll('input[name=to]:checked')].map(x => x.value).slice(0, FWD_MAX);
@@ -4188,12 +4458,12 @@ async function doForward(i, f) {
     if (info) { if (await sendPrepared(i, rid, info, rid === P[i].room) === 'ok') ok++; }
     else if (await sendSpecial(i, rid, t, { mentions: mentionsIn(t, r, u) })) ok++;
   }
-  toast(i, ok === to.length ? (to.length === 1 ? `「${roomName(room(to[0]), u)}」に転送しました` : `${ok}件のトークに転送しました`) : `${to.length - ok}件のトークには転送できませんでした`);
+  toast(i, ok === to.length ? (to.length === 1 ? `「${roomName(room(to[0]), u)}」に転送しました` : `${ok}件のチャットに転送しました`) : `${to.length - ok}件のチャットには転送できませんでした`);
 }
 
 /* ---------- アンケート・日程調整・予約送信 ----------
-   ・質問と選択肢はメッセージ本文としてトークの鍵で暗号化する
-   ・投票も一人ひとりの選んだ内容をトークの鍵で暗号化して置く（サーバーには「誰が投票したか」しか分からない） */
+   ・質問と選択肢はメッセージ本文としてチャットの鍵で暗号化する
+   ・投票も一人ひとりの選んだ内容をチャットの鍵で暗号化して置く（サーバーには「誰が投票したか」しか分からない） */
 const POLL_MARK = '⁣POLL:';
 const isPollText = t => typeof t === 'string' && t.startsWith(POLL_MARK);
 function pollInfo(t) { try { return JSON.parse(t.slice(POLL_MARK.length)); } catch (e) { return null; } }
@@ -4293,7 +4563,7 @@ async function submitPoll(i, f) {
   const pl = { kind: kind === 'date' ? 'date' : 'poll', q: String(fd.get('q') || '').trim().slice(0, 100), opts, multi: !!fd.get('multi'), until };
   closeSheet(i); await sendSpecial(i, r.id, POLL_MARK + JSON.stringify(pl));
 }
-// 予約送信：時刻になると相手のトークに表示され、通知も届く
+// 予約送信：時刻になると相手のチャットに表示され、通知も届く
 const SCHEDULE_MAX = 3;
 const myScheduled = u => S.msgs.filter(m => m.sender === u && m.scheduled && m.ts > Date.now() && !m.unsent).length;
 function openSchedule(i) {
@@ -4344,19 +4614,19 @@ function reactWho(i, id) {
     ${reactsOf(id)[u] ? `<div class="btnrow"><button type="button" data-react="${id}:${reactsOf(id)[u]}">自分のリアクションを外す</button></div>` : ''}${closeBtn}`);
 }
 
-/* ---------- 通知オフ（トークごと） ---------- */
+/* ---------- 通知オフ（チャットごと） ---------- */
 const MUTE_OPTS = [['1時間', HOUR], ['8時間', 8 * HOUR], ['1日', DAY], ['1週間', 7 * DAY], ['ずっと', 'forever']];
 function muteLabel(u, rid) { const v = muteState(u, rid); return !v ? '' : v === 'forever' ? '通知オフ中' : `${dayTime(v)}まで通知オフ`; }
 async function setMute(i, rid, until) {
   const u = P[i].user;
   const done = await act(i, 'set_mute', { room: rid, until: until == null ? null : until === 'forever' ? 'forever' : String(until) }, () => { if (until == null) delete mutesOf(u)[rid]; else mutesOf(u)[rid] = until; });
-  if (done) { toast(i, until == null ? '通知をオンにしました' : until === 'forever' ? 'このトークの通知をオフにしました' : `${dayTime(until)}まで通知をオフにしました`); openInfo(i); }
+  if (done) { toast(i, until == null ? '通知をオンにしました' : until === 'forever' ? 'このチャットの通知をオフにしました' : `${dayTime(until)}まで通知をオフにしました`); openInfo(i); }
 }
 function muteSection(i, r) {
   const u = P[i].user, st = muteState(u, r.id);
   const opt = (v, l, sel) => `<option value="${v}"${sel ? ' selected' : ''}>${l}</option>`;
   return `<div class="muterow"><span class="mlabel">${ic(st ? 'bellOff' : 'bell')}通知</span>
-    <select data-mutesel="1" aria-label="このトークの通知">
+    <select data-mutesel="1" aria-label="このチャットの通知">
       ${opt('on', 'オン', !st)}${st && st !== 'forever' ? opt('keep', esc(dayTime(st)) + 'までオフ', true) : ''}
       ${MUTE_OPTS.map(([l, v]) => opt(v, l + 'オフ', v === 'forever' && st === 'forever')).join('')}
     </select></div>
@@ -4367,7 +4637,7 @@ function muteSection(i, r) {
 const norm = t => String(t || '').normalize('NFKC').toLowerCase().replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
 function openSearch(i, rid) {
   const r = rid && room(rid);
-  showSheet(i, `<h3>${r ? esc(roomName(r, P[i].user)) + 'のトーク内を検索' : 'メッセージを検索'}</h3>
+  showSheet(i, `<h3>${r ? esc(roomName(r, P[i].user)) + 'のチャット内を検索' : 'メッセージを検索'}</h3>
     <label class="sbar">${ic('search')}<input type="search" class="srch" id="srch${i}" data-rid="${rid || ''}" placeholder="キーワード（ひらがな・カタカナどちらでも）" aria-label="検索するキーワード" enterkeyhint="search"></label>
     <div class="sres" id="sres${i}" aria-live="polite"></div>${closeBtn}`);
   setTimeout(() => $('srch' + i).focus(), 50);
@@ -4535,20 +4805,20 @@ function legalHtml(kind) {
   <h4>2. 運営者がサーバーで扱う情報</h4><ul>
     <li><b>アカウント</b>：ID、表示名、パスワードから作った照合用の値（パスワードそのものは受け取りません）、2段階認証の設定、復元コードから作った照合用の値と、復元コードで守った秘密鍵（復元コードそのものは受け取りません）</li>
     <li><b>プロフィール</b>：ひとこと、アイコン画像、色、誕生日（公開の設定に従って友だちに表示）</li>
-    <li><b>つながり</b>：友だち、トーク・グループ・掲示板のメンバー、ブロックの設定</li>
+    <li><b>つながり</b>：友だち、チャット・グループ・掲示板のメンバー、ブロックの設定</li>
     <li><b>やりとりに付随する情報</b>：送った人・送った日時・既読の時刻、メッセージの種類（通話の記録など）、ファイルの大きさ、リアクションの絵文字、メンションされた人、予約送信の時刻、アンケートに回答したかどうか、ストーリーを見た人</li>
     <li><b>バースデーカード</b>：「公開」のカードは、誕生日の人とその友だちが読めるように暗号化せずに保存します（運営者も読める状態です）。「非公開」のカードは暗号化され、誕生日の人と書いた人だけが読めます。</li>
-    <li><b>通知のための情報</b>：端末の通知の宛先、トークごとの通知オフの設定、いま開いているトーク（そのトークの通知を止めるため。40秒で消えます）</li>
+    <li><b>通知のための情報</b>：端末の通知の宛先、チャットごとの通知オフの設定、いま開いているチャット（そのチャットの通知を止めるため。40秒で消えます）</li>
     <li><b>通報</b>：通報した人・された人・理由・内容、通報した人が自分で添えたメッセージ</li>
     <li><b>技術的な記録</b>：サーバーの提供会社が、アクセスの記録（IPアドレス、日時など）を保存することがあります</li></ul>
   <h4>3. 利用目的</h4><p>本サービスの提供、通知の送信、不正利用の防止、通報への対応、障害への対応とバックアップのために利用します。広告には利用しません。</p>
   <h4>4. 外部のサービス</h4><ul>
     <li><b>Supabase</b>（データベース・ファイルの保管）：2のデータと、暗号化されたメッセージ・ファイルを保管します</li>
     <li><b>GitHub</b>（アプリの配信・バックアップ）：アプリの配信と、暗号化したバックアップ（30日間）の保管に使います</li>
-    <li><b>通知サービス</b>（Apple・Google など）：通知の文面は「誰から」「どのトーク」「着信」などだけで、メッセージ本文は含みません</li>
+    <li><b>通知サービス</b>（Apple・Google など）：通知の文面は「誰から」「どのチャット」「着信」などだけで、メッセージ本文は含みません</li>
     <li><b>通話</b>：通話では端末どうしが直接つながるため、相手の端末に自分のIPアドレスが伝わります。また、接続先を調べるために Google・Cloudflare のサーバーにアクセスします</li></ul>
   <h4>5. 第三者への提供</h4><p>法令に基づく場合を除き、本人の同意なく第三者に提供しません。</p>
-  <h4>6. 保存期間</h4><ul><li>アカウントの情報：アカウントを削除するまで</li><li>トークで送った写真・動画・ファイル：3日（その後、サーバーから削除）</li><li>ストーリー：24時間（ファイルは投稿した人が次にアプリを開いたときに削除）</li><li>バックアップ：30日間</li><li>通報：対応が終わってから必要な期間</li></ul>
+  <h4>6. 保存期間</h4><ul><li>アカウントの情報：アカウントを削除するまで</li><li>チャットで送った写真・動画・ファイル：3日（その後、サーバーから削除）</li><li>ストーリー：24時間（ファイルは投稿した人が次にアプリを開いたときに削除）</li><li>バックアップ：30日間</li><li>通報：対応が終わってから必要な期間</li></ul>
   <h4>7. 安全のための取り組み</h4><p>端末での暗号化、パスワードを受け取らない仕組み、2段階認証、データベースのアクセス制限などで情報を守っています。</p>
   <h4>8. 開示・訂正・削除のお願い</h4><p>自分の情報の開示・訂正・削除、アカウントの削除を希望する場合は、下記の連絡先にご連絡ください。プロフィールはアプリの中でいつでも変更できます。</p>
   <h4>9. 変更</h4><p>このポリシーを変更する場合は、本サービス内でお知らせします。</p>
@@ -4569,6 +4839,10 @@ phones.addEventListener('click', e => {
   else if (d.m && (msgOf(+d.m) || {}).offline) openMenu(i, +d.m);
   else if (d.older) loadOlder(i, p.room);
   else if (d.searchmore) searchMore(i);
+  else if (d.stamps) openStamps(i);
+  else if (d.gcjoin) { const g = liveOf(d.gcjoin); if (g) joinGroupCall(d.gcjoin, g.id); }
+  else if (d.gcshow) showCall();
+  else if (d.stamp) sendStamp(i, d.stamp);
   else if (d.sndplay) { if (!CALL) stopTone(); playSound(d.sndplay, $('card' + i).querySelector(`[data-snd="${d.sndplay}"]`).value); } // 送信待ちの吹き出しは、タップで「今すぐ送る・やめる」
   else if (d.back) { setTyping(p.user, null); p.room = null; resetComposer(i); closeSheet(i); render(); }
   else if (d.new) openCreate(i);
@@ -4645,7 +4919,7 @@ phones.addEventListener('click', e => {
   else if (d.ban) banMember(i, d.ban);
   else if (d.unban && SERVER) { const x = d.unban; rpc('unban_member', { room: p.room, user: x }).then(refreshNow).then(() => { toast(i, `${uname(x)}の追放を解除しました`); openInfo(i); }).catch(e => toast(i, errText(e))); }
   else if (d.unban) { const r = room(p.room); if (r && r.owner === p.user) { r.banned = (r.banned || []).filter(x => x !== d.unban); toast(i, `${uname(d.unban)}の追放を解除しました`); openInfo(i); } }
-  else if (d.unhide) { S.per[p.user].hidden.delete(d.unhide); render(); openSettings(i); toast(i, 'トークを再表示しました'); }
+  else if (d.unhide) { S.per[p.user].hidden.delete(d.unhide); render(); openSettings(i); toast(i, 'チャットを再表示しました'); }
   else if (d.unpin) { S.per[p.user].pinHidden.add(+d.unpin); render(); }
   else if (d.readnow) { unreadIn(p.room, p.user).forEach(m => m.readBy.add(p.user)); pushRead(p.room); render(); }
   else if (t.id === 'nr' + i) { p.noReply = !p.noReply; t.setAttribute('aria-pressed', String(p.noReply)); }
@@ -4699,7 +4973,7 @@ document.querySelector('.tabs').addEventListener('click', e => {
 $('reset').addEventListener('click', () => {
   if (SERVER) return;
   [0, 1].forEach(i => closeSheet(i));
-  showSheet(0, `<h3>この端末のデータをすべて消す</h3><p>試用モードで作ったアカウント・トーク・設定をすべて消して、最初の状態に戻します。元に戻せません。</p>
+  showSheet(0, `<h3>この端末のデータをすべて消す</h3><p>試用モードで作ったアカウント・チャット・設定をすべて消して、最初の状態に戻します。元に戻せません。</p>
     <div class="btnrow"><button type="button" data-do="close">キャンセル</button><button type="button" class="danger" data-do="wipe">すべて消す</button></div>`);
 });
 async function wipeAll() {
@@ -4725,7 +4999,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   if (CFG.supabaseUrl && !SERVER) { $('boot').textContent = 'サーバーに接続するためのプログラムを読み込めませんでした。通信環境を確認して、もう一度開いてください。'; return; }
   if (SERVER) {
     initServer(); document.body.classList.add('server');
-    $('intro').textContent = 'メッセージは端末で暗号化され、トークのメンバーだけが読めます。';
+    $('intro').textContent = 'メッセージは端末で暗号化され、チャットのメンバーだけが読めます。';
   } else {
     const saved = await dbGet('state'); // 前回までのデータ（暗号化されたまま保存されている）
     if (saved) { try { const o = unpack(saved); Object.assign(S, o.S, { typing: {} }); Object.assign(AUTH, o.AUTH || {}); } catch (e) { S = emptyState(); } }

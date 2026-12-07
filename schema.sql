@@ -266,7 +266,7 @@ create or replace function public.uname(u uuid) returns text
 language sql stable security definer set search_path = '' as $$ select coalesce((select name from public.profiles where id = u), '（退会したユーザー）') $$;
 
 create or replace function public.kind_label(t text) returns text
-language sql immutable as $$ select case t when 'group' then 'グループ' when 'board' then '掲示板' else 'トーク' end $$;
+language sql immutable as $$ select case t when 'group' then 'グループ' when 'board' then '掲示板' else 'チャット' end $$;
 
 create or replace function public.ms(t timestamptz) returns bigint
 language sql immutable as $$ select (extract(epoch from t) * 1000)::bigint $$;
@@ -456,7 +456,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := public.me(); rid uuid := (p ->> 'room')::uuid; before timestamptz := to_timestamp(((p ->> 'before')::bigint - 0.5) / 1000.0); -- ミリ秒は四捨五入しているので、ちょうど境目の1件を含めない
   n int := least(greatest(coalesce((p ->> 'limit')::int, 100), 1), 200);
 begin
-  if not public.is_member(rid, me) then raise exception 'このトークは見られません'; end if;
+  if not public.is_member(rid, me) then raise exception 'このチャットは見られません'; end if;
   return coalesce((select jsonb_agg(public.msg_json(m) order by m.ts) from (
     select * from public.messages m where m.room_id = rid and m.ts < before and m.ts <= now() and not (me = any (m.hidden_for))
     order by m.ts desc limit n) m), '[]');
@@ -534,16 +534,16 @@ create or replace function public.open_dm(p jsonb) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := public.me(); o uuid := (p ->> 'other')::uuid; k text; rid uuid;
 begin
-  if o = me then raise exception '自分とはトークできません'; end if;
+  if o = me then raise exception '自分とはチャットできません'; end if;
   k := least(me::text, o::text) || ':' || greatest(me::text, o::text);
   select id into rid from public.rooms where dm_key = k;
   if rid is not null then return rid; end if;
-  if not (public.is_friend(me, o) or public.is_friend(o, me)) then raise exception '友だちになってからトークできます'; end if;
+  if not (public.is_friend(me, o) or public.is_friend(o, me)) then raise exception '友だちになってからチャットできます'; end if;
   if p -> 'keys' ->> me::text is null or p -> 'keys' ->> o::text is null then raise exception '暗号鍵が足りません'; end if;
   insert into public.rooms (type, dm_key, owner) values ('dm', k, me) returning id into rid;
   insert into public.room_members (room_id, user_id) values (rid, me), (rid, o);
   insert into public.room_keys (room_id, epoch, user_id, entry) values (rid, 0, me, p -> 'keys' -> me::text), (rid, 0, o, p -> 'keys' -> o::text);
-  perform public.sys(rid, public.uname(me) || 'と' || public.uname(o) || 'がトークを開始しました');
+  perform public.sys(rid, public.uname(me) || 'と' || public.uname(o) || 'がチャットを開始しました');
   return rid;
 end $$;
 
@@ -671,12 +671,12 @@ begin
   select m.ts into t from public.messages m where m.id = (p ->> 'id')::bigint and m.sender = me and m.room_id = rid;
   if found then return public.ms(t); end if;
   select * into r from public.rooms where id = rid;
-  if r.id is null or not public.is_member(rid, me) then raise exception 'このトークには送信できません'; end if;
+  if r.id is null or not public.is_member(rid, me) then raise exception 'このチャットには送信できません'; end if;
   if r.type = 'board' and not (me = any (r.speakers)) then raise exception 'この掲示板では発言できません'; end if;
   if r.need_rotate or (p ->> 'ep')::int <> r.epoch then raise exception 'KEY_ROTATE'; end if;
   if jsonb_typeof(p -> 'enc') <> 'object' or char_length(p -> 'enc' ->> 'ct') > 40000 then raise exception 'メッセージが長すぎます'; end if;
   if p ->> 'reply_to' is not null and not exists (select 1 from public.messages where id = (p ->> 'reply_to')::bigint and room_id = rid) then raise exception 'リプライ先が見つかりません'; end if;
-  if p ->> 'call' is not null and r.type <> 'dm' then raise exception '通話は1対1のトークだけです'; end if;
+  if p ->> 'call' is not null and r.type = 'board' then raise exception '掲示板では通話できません'; end if;
   -- メンション：このトークのメンバーだけ
   select coalesce(array_agg(distinct x::uuid), '{}') into ment from jsonb_array_elements_text(coalesce(p -> 'mentions', '[]')) x
    where public.is_member(rid, x::uuid) and x::uuid <> me;
@@ -760,7 +760,8 @@ begin
   return jsonb_build_object(
     -- 表示：1行目に送り主の名前（グループ・掲示板はトーク名）、2行目に「新しいメッセージがあります。」
     'title', case when r.type = 'dm' then public.uname(me) else r.name end,
-    'body', case when m.call = 'ring' then '📞 音声通話の着信があります。'
+    'body', case when m.call = 'ring' and r.type <> 'dm' then '📞 グループ通話が始まりました。'
+                 when m.call = 'ring' then '📞 音声通話の着信があります。'
                  when m.call = 'missed' then '不在着信があります。'
                  else '新しいメッセージがあります。' end,
     'room', r.id,
@@ -821,7 +822,7 @@ create or replace function public.set_mute(p jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := public.me(); rid uuid := (p ->> 'room')::uuid; u text := p ->> 'until';
 begin
-  if not public.is_member(rid, me) then raise exception 'このトークのメンバーではありません'; end if;
+  if not public.is_member(rid, me) then raise exception 'このチャットのメンバーではありません'; end if;
   update public.room_members set muted_until = case when u is null then null when u = 'forever' then 'infinity'::timestamptz else to_timestamp(u::bigint / 1000.0) end
    where room_id = rid and user_id = me;
 end $$;
@@ -1156,6 +1157,10 @@ do $$ begin
   if exists (select 1 from pg_roles where rolname = 'authenticated') then revoke all on function public.usage_report() from authenticated; end if;
 end $$;
 revoke all on function public.msg_json(public.messages) from public;
+
+-- 「トーク」→「チャット」に名前を変えたので、これまでのお知らせの文も合わせる（何度実行しても同じ）
+update public.messages set text = replace(text, 'がトークを開始しました', 'がチャットを開始しました')
+ where kind = 'system' and text like '%がトークを開始しました';
 
 -- ログインしていなくても呼べる関数（復元・自動停止対策・予約送信の通知）。それぞれ中で合言葉やコードを確かめる
 do $$
