@@ -440,6 +440,42 @@ begin
 end $$;
 
 -- ---------- まとめて読み込む（ログイン後と、更新の知らせを受けたとき） ----------
+-- ---------- ゆらゆら：近くでスマホを同時に振った人を見つける ----------
+-- 振った時刻と大まかな位置だけを、最長1分だけ置く（相手に位置は見せない。アプリから直接は読めない）
+create table if not exists public.yura (
+  user_id uuid primary key references auth.users on delete cascade,
+  at      timestamptz not null default now(),
+  lat     double precision not null,
+  lng     double precision not null
+);
+alter table public.yura enable row level security;
+
+create or replace function public.yura_shake(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); la double precision := (p ->> 'lat')::double precision; lo double precision := (p ->> 'lng')::double precision;
+begin
+  if me is null then raise exception 'ログインしてください'; end if;
+  if la is null or lo is null or la not between -90 and 90 or lo not between -180 and 180 then raise exception '位置情報が正しくありません'; end if;
+  delete from public.yura where at < now() - interval '1 minute';
+  insert into public.yura (user_id, at, lat, lng) values (me, now(), la, lo)
+    on conflict (user_id) do update set at = now(), lat = excluded.lat, lng = excluded.lng;
+end $$;
+
+-- 自分が振った前後6秒以内に、1km以内で振った人（ブロックし合っている人は出さない）
+create or replace function public.yura_find(p jsonb default '{}') returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := public.me(); m public.yura;
+begin
+  select * into m from public.yura where user_id = me and at > now() - interval '20 seconds';
+  if not found then return '[]'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', pr.id, 'handle', pr.handle, 'name', pr.name, 'bio', pr.bio, 'color', pr.color, 'img', pr.img, 'pub', pr.pub,
+                                                       'friend', exists (select 1 from public.friends f where f.owner = me and f.friend = pr.id)) order by abs(extract(epoch from (o.at - m.at))))
+    from public.yura o join public.profiles pr on pr.id = o.user_id
+    where o.user_id <> me and abs(extract(epoch from (o.at - m.at))) <= 6
+      and 6371000 * 2 * asin(sqrt(power(sin(radians(o.lat - m.lat) / 2), 2) + cos(radians(m.lat)) * cos(radians(o.lat)) * power(sin(radians(o.lng - m.lng) / 2), 2))) <= 1000
+      and not exists (select 1 from public.blocks b where (b.owner = me and b.target = o.user_id) or (b.owner = o.user_id and b.target = me))), '[]');
+end $$;
+
 -- メッセージ1件の形（bootstrap と、古いメッセージの読み込みで共通）
 create or replace function public.msg_json(m public.messages) returns jsonb
 language sql stable set search_path = '' as $$
@@ -983,6 +1019,7 @@ language plpgsql security definer set search_path = '' as $$
 declare url text := (select value from public.app_config where key = 'notify_url');
 begin
   delete from public.stories where expires_at < now() - interval '1 day';
+  delete from public.yura where at < now() - interval '1 minute'; -- ゆらゆらの位置は残さない
   if coalesce(url, '') = '' then return; end if;
   execute 'select net.http_post(url := $1, body := $2, headers := $3)'
     using url, jsonb_build_object('secret', (select value from public.app_config where key = 'cron_secret'), 'task', 'cleanup'), '{"Content-Type": "application/json"}'::jsonb;
@@ -997,6 +1034,7 @@ create or replace function public.dispatch_scheduled() returns void
 language plpgsql security definer set search_path = '' as $$
 declare url text := (select value from public.app_config where key = 'notify_url');
 begin
+  delete from public.yura where at < now() - interval '1 minute'; -- ゆらゆらの位置は1分で消す（毎分動く）
   if coalesce(url, '') = '' then return; end if;
   if not exists (select 1 from public.messages where scheduled and not notified and ts <= now() and ts > now() - interval '2 minutes') then return; end if;
   execute 'select net.http_post(url := $1, body := $2, headers := $3)'
@@ -1032,7 +1070,7 @@ begin
                            'leave_room','ban_member','unban_member','rotate_key','rename_room','set_role','send_message','edit_message','unsend_message','mark_read',
                            'save_push','delete_push','push_targets','push_gone','make_invite','use_invite','post_story','list_stories','view_story','delete_story','set_viewing',
                            'block_user','report_user','set_mute','react','vote_poll','cancel_scheduled','set_recovery',
-                           'save_bday_card','delete_bday_card','list_bday_cards','older_messages'] loop
+                           'save_bday_card','delete_bday_card','list_bday_cards','older_messages','yura_shake','yura_find'] loop
     execute format('revoke all on function public.%I(jsonb) from public', f);
     if exists (select 1 from pg_roles where rolname = 'anon') then execute format('revoke all on function public.%I(jsonb) from anon', f); end if;
     if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('grant execute on function public.%I(jsonb) to authenticated', f); end if;
